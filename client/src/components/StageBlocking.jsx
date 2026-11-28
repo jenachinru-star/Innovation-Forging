@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import gsap from 'gsap';
 import {
   Grid3x3,
@@ -35,6 +35,10 @@ import { mergeStageSettings } from '../stage/stageSettings.js';
 import { computeSnap } from '../stage/snapping.js';
 import { hitTest, toggleInSelection } from '../stage/selection.js';
 import { findOutOfBoundsActors, STAGE_TEMPLATES } from '../stage/templates.js';
+import { detectWebGL } from '../stage3d/webglSupport.js';
+
+// 真 WebGL 3D 视图按需动态加载，不进入首屏主包
+const Stage3DView = lazy(() => import('../stage3d/Stage3DView.jsx'));
 
 const DURATION = 330; // 时间轴总时长（秒），对齐设计稿 05:30
 
@@ -93,6 +97,7 @@ export default function StageBlocking({
   const multiDragRef = useRef(null);
   const positionsRef = useRef({});
   const [viewMode, setViewMode] = useState('plan');
+  const [webglError, setWebglError] = useState(false);
   const [stageTab, setStageTab] = useState('stage');
   const [dispatchTab, setDispatchTab] = useState('cue');
   const [locked, setLocked] = useState(false);
@@ -616,6 +621,15 @@ export default function StageBlocking({
     };
   }
 
+  function selectViewMode(id) {
+    if (id === '3d' && !detectWebGL()) {
+      setWebglError(true); // 不支持 WebGL：保持 2D 并提示
+      return;
+    }
+    setWebglError(false);
+    setViewMode(id);
+  }
+
   const viewButtons = [
     { id: 'plan', label: '2D' },
     { id: '3d', label: '3D' },
@@ -655,7 +669,7 @@ export default function StageBlocking({
               key={item.id}
               type="button"
               className={viewMode === item.id ? 'is-active' : ''}
-              onClick={() => setViewMode(item.id)}
+              onClick={() => selectViewMode(item.id)}
             >
               {item.label}
             </button>
@@ -796,71 +810,21 @@ export default function StageBlocking({
               </div>
             )}
 
+            {webglError && (
+              <div className="stage3d-webgl-error" role="alert" data-testid="webgl-error">
+                当前浏览器不支持 WebGL，无法打开 3D 舞台，已为你保留 2D 视图。
+              </div>
+            )}
+
             <div className="media-area overflow-hidden rounded-lg">
               {viewMode === '3d' ? (
-                <div
-                  ref={stage3dRef}
-                  className="stage-3d-viewport"
-                  onPointerMove={handle3DPointerMove}
-                  onPointerUp={handlePointerUp}
-                  aria-label="三维白模预览"
-                >
-                  {/* 灯光氛围：顶部聚光灯 */}
-                  <div className="stage-light is-left" aria-hidden>
-                    <span className="stage-light-beam" />
-                    <span className="stage-light-head" />
-                  </div>
-                  <div className="stage-light is-right" aria-hidden>
-                    <span className="stage-light-beam" />
-                    <span className="stage-light-head" />
-                  </div>
-                  <div className="stage-footlight is-left" aria-hidden />
-                  <div className="stage-footlight is-right" aria-hidden />
-                  <div className="stage-light-wash" aria-hidden />
-
-                  <span className="stage-3d-audience">观众方向</span>
-                  <div className="stage-3d-floor">
-                    <span className="stage-3d-door is-left">上场口</span>
-                    <span className="stage-3d-door is-right">下场口</span>
-                    {sceneObjects.map((object) => {
-                      const position = objectPositionFor(object);
-                      return (
-                        <button
-                          type="button"
-                          key={object.id}
-                          className={`stage-3d-object ${selectedObjectId === object.id ? 'is-selected' : ''}`}
-                          style={{
-                            left: `${(position.x / VIEW_W) * 100}%`,
-                            top: `${(position.y / VIEW_H) * 100}%`,
-                            transform: `translate(-50%, -50%) translateZ(8px) rotate(${object.rotation || 0}deg) scale(${object.scale || 1})`,
-                          }}
-                          onPointerDown={(event) => handleObjectPointerDown(event, object, position)}
-                        >
-                          {object.label || object.kind}
-                        </button>
-                      );
-                    })}
-                    {actors.map((actor, index) => {
-                      const position = renderPosition(actor, index);
-                      return (
-                        <button
-                          type="button"
-                          key={actor.characterId}
-                          data-testid={`actor-3d-${actor.characterId}`}
-                          className="stage-3d-actor"
-                          style={{
-                            left: `${(position.x / VIEW_W) * 100}%`,
-                            top: `${(position.y / VIEW_H) * 100}%`,
-                          }}
-                          onPointerDown={(event) => handlePointerDown(event, actor, position)}
-                        >
-                          <span>{actor.label}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                  <p className="stage-3d-caption">灯光为氛围预览 · 拖动演员调整平面位置</p>
-                </div>
+                <Suspense fallback={<div className="stage3d-loading">3D 舞台加载中…</div>}>
+                  <Stage3DView
+                    characters={characters}
+                    plan={plan}
+                    sceneNumber={sceneNumber}
+                  />
+                </Suspense>
               ) : (
                 <StageCanvas
                   actors={konvaActors}

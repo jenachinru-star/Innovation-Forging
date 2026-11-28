@@ -7746,6 +7746,74 @@ svg.is-wire .stage-path-line {
   margin: 0.2rem 0 0.6rem;
 }
 
+.stage3d-view {
+  position: relative;
+  width: 100%;
+  height: clamp(380px, 62vh, 560px);
+  border: 1px solid var(--line-soft, rgba(201, 162, 39, 0.25));
+  border-radius: 10px;
+  overflow: hidden;
+  background: #0d0a08;
+}
+
+.stage3d-toolbar {
+  position: absolute;
+  top: 0.6rem;
+  left: 0.6rem;
+  z-index: 5;
+  display: flex;
+  gap: 0.35rem;
+}
+
+.stage3d-cam {
+  padding: 0.3rem 0.7rem;
+  font-size: 0.72rem;
+  color: var(--ink-muted);
+  background: rgba(20, 15, 11, 0.72);
+  border: 1px solid rgba(201, 162, 39, 0.28);
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.stage3d-cam.is-active {
+  color: #1a140c;
+  background: #c9a227;
+  border-color: #c9a227;
+}
+
+.stage3d-label {
+  font-size: 0.7rem;
+  letter-spacing: 0.02em;
+  color: #f3e9d2;
+  background: rgba(15, 11, 8, 0.7);
+  padding: 0.1rem 0.45rem;
+  border-radius: 6px;
+  white-space: nowrap;
+  user-select: none;
+}
+
+.stage3d-loading {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: clamp(380px, 62vh, 560px);
+  font-size: 0.8rem;
+  color: var(--ink-muted);
+  background: #0d0a08;
+  border: 1px solid rgba(201, 162, 39, 0.25);
+  border-radius: 10px;
+}
+
+.stage3d-webgl-error {
+  margin-bottom: 0.6rem;
+  padding: 0.55rem 0.8rem;
+  font-size: 0.75rem;
+  color: #fcd34d;
+  background: rgba(245, 158, 11, 0.12);
+  border: 1px solid rgba(245, 158, 11, 0.4);
+  border-radius: 8px;
+}
+
 /* 3. 通栏页头：负 margin 顶到内容区左右边缘，子 Tab 叠在横幅内 */
 .visual-hero {
   position: relative;

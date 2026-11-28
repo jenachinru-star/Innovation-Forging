@@ -5,6 +5,15 @@ import Konva from 'konva';
 import StageBlocking from './StageBlocking.jsx';
 import { createPlan, planReducer } from '../store/plan.js';
 
+// 3D 视图与 WebGL 检测在测试中隔离：避免 jsdom 触发真实 WebGL
+vi.mock('../stage3d/Stage3DView.jsx', () => ({
+  default: () => <div data-testid="mock-stage3d">真3D视图</div>,
+}));
+vi.mock('../stage3d/webglSupport.js', () => ({
+  detectWebGL: vi.fn(() => false),
+}));
+import { detectWebGL } from '../stage3d/webglSupport.js';
+
 const characters = [
   { id: 'ch-老陈', name: '老陈' },
   { id: 'ch-阿岚', name: '阿岚' },
@@ -216,12 +225,21 @@ describe('StageBlocking', () => {
     expect(screen.getByText('当前场次无提示')).toBeInTheDocument();
   });
 
-  it('可切换到共享位置数据的 3D 视图', () => {
+  it('不支持 WebGL 时提示并保持 2D 视图', () => {
+    vi.mocked(detectWebGL).mockReturnValue(false);
     render(<StageBlocking characters={characters} dispatch={() => {}} />);
     fireEvent.click(screen.getByText('3D', { selector: 'button' }));
-    expect(screen.getByTestId('actor-3d-老陈')).toBeInTheDocument();
-    expect(screen.getByTestId('actor-3d-阿岚')).toBeInTheDocument();
-    expect(screen.getByLabelText('三维白模预览')).toBeInTheDocument();
+    expect(screen.getByTestId('webgl-error')).toBeInTheDocument();
+    expect(screen.queryByTestId('mock-stage3d')).not.toBeInTheDocument();
+  });
+
+  it('支持 WebGL 时切换到真 3D 视图', async () => {
+    vi.mocked(detectWebGL).mockReturnValue(true);
+    render(<StageBlocking characters={characters} dispatch={() => {}} />);
+    fireEvent.click(screen.getByText('3D', { selector: 'button' }));
+    expect(await screen.findByTestId('mock-stage3d')).toBeInTheDocument();
+    expect(screen.queryByTestId('webgl-error')).not.toBeInTheDocument();
+    vi.mocked(detectWebGL).mockReturnValue(false);
   });
 
   it('技术提示可以绑定到具体舞台动作', () => {
@@ -435,12 +453,12 @@ describe('StageBlocking', () => {
     expect(within(card).getByText(/老陈 走位/)).toBeInTheDocument();
   });
 
-  it('3D 视图渲染灯光氛围元素', () => {
-    const { container } = renderTimeline();
+  it('3D 视图在支持 WebGL 时加载真 3D 模块', async () => {
+    vi.mocked(detectWebGL).mockReturnValue(true);
+    renderTimeline();
     fireEvent.click(screen.getByText('3D', { selector: 'button' }));
-    expect(container.querySelectorAll('.stage-light').length).toBe(2);
-    expect(container.querySelectorAll('.stage-footlight').length).toBe(2);
-    expect(container.querySelector('.stage-light-wash')).toBeTruthy();
+    expect(await screen.findByTestId('mock-stage3d')).toBeInTheDocument();
+    vi.mocked(detectWebGL).mockReturnValue(false);
   });
 
   it('锁定后拖动演员不派发 setPlacement', () => {
