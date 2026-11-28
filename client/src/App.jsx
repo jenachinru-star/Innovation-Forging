@@ -553,6 +553,7 @@ export default function App() {
       setScriptData(nextScriptData);
       const nextVersion = {
         id: `script-${Date.now()}`,
+        number: Math.max(scriptVersions.length, ...scriptVersions.map((version) => Number(version.number) || 0)) + 1,
         source: entryMode,
         parser: data.sourceMode || 'local',
         text: scriptText,

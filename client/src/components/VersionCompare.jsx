@@ -15,6 +15,13 @@ const SAMPLE_NEW = `第一场 书房
 林导演：这里加一个追光。`;
 
 function versionLabel(version) {
+  if (version.label || Number.isFinite(version.number)) {
+    const versionName = version.label || `V${version.number}`;
+    const time = version.createdAt ? String(version.createdAt) : '';
+    const source = version.source ? ` · ${version.source}` : '';
+    const note = version.note ? ` · ${version.note}` : '';
+    return `${versionName}${time ? ` · ${time}` : ''}${source}${note}`.trim();
+  }
   const time = version.createdAt ? String(version.createdAt) : '';
   const source = version.source ? ` · ${version.source}` : '';
   return `${time}${source}`.trim() || version.id;

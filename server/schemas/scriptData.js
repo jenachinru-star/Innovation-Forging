@@ -91,6 +91,9 @@ export const scriptDataSchema = z.object({
 /** 剧本版本记录：{ id, source, parser, text, data, createdAt } */
 export const scriptVersionSchema = z.object({
   id: idString,
+  number: z.coerce.number().int().positive().optional(),
+  label: optionalString(40),
+  note: optionalString(1000),
   source: optionalString(100),
   parser: optionalString(100),
   text: optionalString(200000),
