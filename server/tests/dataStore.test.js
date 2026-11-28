@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { rm } from 'node:fs/promises';
+import { mkdir, rm, rmdir } from 'node:fs/promises';
 import { createStore } from '../services/dataStore.js';
 
 describe('dataStore', () => {
@@ -50,5 +50,24 @@ describe('dataStore', () => {
     await reopened.init();
     expect(reopened.getUser('persist').username).toBe('persist');
     expect(reopened.listProjectsByUser('persist').map((p) => p.id)).toEqual(['p9']);
+  });
+
+  it('作品写盘失败时向调用方报告，后续写入仍可恢复', async () => {
+    const blocked = `${file}-directory`;
+    await mkdir(blocked);
+    const failingStore = await createStore(blocked).init().catch(() => null);
+    // 对目录执行读取会失败，先用不存在的目标初始化，再将其变成目录。
+    expect(failingStore).toBeNull();
+    await rmdir(blocked);
+    const recoverable = await createStore(blocked).init();
+    await mkdir(blocked);
+    try {
+      await expect(recoverable.putProjectPersisted('p1', { id: 'p1' })).rejects.toThrow();
+      await rmdir(blocked);
+      await expect(recoverable.putProjectPersisted('p1', { id: 'p1' })).resolves.toEqual({ id: 'p1' });
+    } finally {
+      await recoverable.flush();
+      await rm(blocked, { force: true, recursive: true });
+    }
   });
 });

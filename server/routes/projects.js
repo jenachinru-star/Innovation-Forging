@@ -26,7 +26,7 @@ export function createProjectsRouter(deps = {}) {
     return res.json({ project: record });
   });
 
-  router.put('/:id', validate(projectUpsertSchema), (req, res) => {
+  router.put('/:id', validate(projectUpsertSchema), async (req, res, next) => {
     const id = req.params.id;
     const existing = store.getProject(id);
     // 已存在但不属于当前用户：按不存在处理，杜绝越权改写/抢占他人作品
@@ -35,8 +35,13 @@ export function createProjectsRouter(deps = {}) {
     }
     // 强制归属当前登录用户，忽略任何客户端传入的 userId；body 已经过 schema 白名单清洗
     const record = { ...req.body, id, userId: req.user.username };
-    store.putProject(id, record);
-    return res.json({ project: record });
+    try {
+      if (typeof store.putProjectPersisted === 'function') await store.putProjectPersisted(id, record);
+      else await store.putProject(id, record);
+      return res.json({ project: record });
+    } catch (error) {
+      return next(error);
+    }
   });
 
   router.delete('/:id', (req, res) => {

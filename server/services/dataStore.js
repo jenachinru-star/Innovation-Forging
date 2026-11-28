@@ -93,16 +93,17 @@ export function createStore(filePath = DEFAULT_FILE) {
   // 串行化 + 原子写（临时文件 rename），避免并发写损坏
   function persist() {
     const snapshot = structuredClone(data);
-    writeChain = writeChain.then(async () => {
+    const operation = writeChain.then(async () => {
       await mkdir(path.dirname(resolved), { recursive: true });
       const tmp = `${resolved}.tmp-${process.pid}-${randomUUID()}`;
       await writeFile(tmp, JSON.stringify(snapshot, null, 2), 'utf8');
       await rename(tmp, resolved);
-    }).catch((err) => {
+    });
+    writeChain = operation.catch((err) => {
       // 写盘失败只记录，不让链条永久 rejected，也不触发 unhandled rejection 退出进程
       console.error('[dataStore] persist failed:', err);
     });
-    return writeChain;
+    return operation;
   }
 
   const store = {
@@ -142,7 +143,14 @@ export function createStore(filePath = DEFAULT_FILE) {
     },
     putProject(id, record) {
       data.projects[id] = record;
-      persist();
+      const operation = persist();
+      // 原有调用方可继续同步使用；需要确认持久化的调用方通过新方法等待。
+      operation.catch(() => {});
+      return record;
+    },
+    async putProjectPersisted(id, record) {
+      data.projects[id] = record;
+      await persist();
       return record;
     },
     deleteProject(id) {
