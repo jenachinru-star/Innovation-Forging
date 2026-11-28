@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { toHtml, toCsv, toFountain } from '@director/shared/export/index.js';
+import { toHtml, toCsv, toFountain, toXlsxModel, toDocxModel } from '@director/shared/export/index.js';
 
 const scriptData = {
   summary: '一个雨夜里的重逢。',
@@ -217,5 +217,49 @@ describe('导出健壮性与 CSV 公式注入防护', () => {
       ['a']
     );
     expect(csv).toBe("\uFEFFa\n'=1+1\n'@SUM(A1)\n'-cmd\n-3\n12");
+  });
+});
+
+describe('toXlsxModel', () => {
+  it('all 时返回 5 个 sheet，每个含表头、行与列宽', () => {
+    const { sheets } = toXlsxModel({ kind: 'all', scriptData, plan });
+    expect(sheets).toHaveLength(5);
+    const schedule = sheets[0];
+    expect(schedule.name).toBe('排演准备表');
+    expect(schedule.headers).toContain('场次');
+    expect(schedule.rows).toHaveLength(1);
+    expect(schedule.widths).toHaveLength(schedule.headers.length);
+  });
+
+  it('指定 kind 只返回对应单个 sheet', () => {
+    const { sheets } = toXlsxModel({ kind: 'briefs', scriptData, plan });
+    expect(sheets).toHaveLength(1);
+    expect(sheets[0].name).toBe('部门需求单');
+  });
+
+  it('未知 kind 返回空 sheet 列表', () => {
+    expect(toXlsxModel({ kind: 'nope', scriptData, plan }).sheets).toEqual([]);
+  });
+});
+
+describe('toDocxModel', () => {
+  it('script 模式含场次标题段落，不含表格', () => {
+    const model = toDocxModel({ kind: 'script', title: '雨夜重逢方案', scriptData, plan });
+    expect(model.title).toBe('雨夜重逢方案');
+    expect(model.sections.some((s) => s.type === 'heading' && s.text.includes('第一场'))).toBe(true);
+    expect(model.sections.some((s) => s.type === 'table')).toBe(false);
+  });
+
+  it('schedule 模式含排演表表格', () => {
+    const model = toDocxModel({ kind: 'schedule', title: 'x', scriptData, plan });
+    const table = model.sections.find((s) => s.type === 'table');
+    expect(table.headers).toContain('场次');
+    expect(table.rows).toHaveLength(1);
+  });
+
+  it('all 模式同时含剧本段落与两类表格', () => {
+    const model = toDocxModel({ kind: 'all', title: 'x', scriptData, plan });
+    expect(model.sections.filter((s) => s.type === 'table')).toHaveLength(2);
+    expect(model.sections.some((s) => s.type === 'heading')).toBe(true);
   });
 });

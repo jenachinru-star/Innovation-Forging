@@ -1,5 +1,13 @@
 import { useState } from 'react';
-import { toCsv, toFountain, toHtml, toPropsCsv, toCharacterAppearanceCsv } from '@director/shared/export/index.js';
+import {
+  toCsv,
+  toFountain,
+  toHtml,
+  toPropsCsv,
+  toCharacterAppearanceCsv,
+  toXlsxModel,
+  toDocxModel,
+} from '@director/shared/export/index.js';
 import { DEPARTMENT_LABELS } from '@director/shared/rules/briefs.js';
 
 const UNSUPPORTED_MESSAGE = '当前环境不支持下载，可改用浏览器打印（Ctrl+P）';
@@ -44,6 +52,25 @@ function download(filename, content, type) {
   if (typeof URL.revokeObjectURL === 'function') {
     setTimeout(() => URL.revokeObjectURL(url), 0);
   }
+  return true;
+}
+
+function downloadBlob(filename, blob) {
+  if (typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') {
+    return false;
+  }
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = filename;
+  if (typeof anchor.click !== 'function') {
+    URL.revokeObjectURL(url);
+    return false;
+  }
+  document.body.appendChild(anchor);
+  anchor.click();
+  document.body.removeChild(anchor);
+  setTimeout(() => URL.revokeObjectURL(url), 0);
   return true;
 }
 
@@ -153,6 +180,26 @@ export default function ExportPanel({ title, scriptData, plan }) {
     announce(ok);
   }
 
+  async function exportXlsx() {
+    try {
+      const { buildXlsxBlob } = await import('../exporters/xlsx.js');
+      const blob = await buildXlsxBlob(toXlsxModel({ kind: 'all', scriptData, plan }));
+      announce(downloadBlob(`${safeName(planName)}-Excel工作簿-${timestamp()}.xlsx`, blob));
+    } catch (error) {
+      setNotice('导出失败，请重试或改用浏览器打印（Ctrl+P）');
+    }
+  }
+
+  async function exportDocx(label, kind) {
+    try {
+      const { buildDocxBlob } = await import('../exporters/docx.js');
+      const blob = await buildDocxBlob(toDocxModel({ kind, title: planName, scriptData, plan }));
+      announce(downloadBlob(`${safeName(planName)}-${label}-${timestamp()}.docx`, blob));
+    } catch (error) {
+      setNotice('导出失败，请重试或改用浏览器打印（Ctrl+P）');
+    }
+  }
+
   return (
     <div>
       <p className="muted mb-4 text-sm">
@@ -205,6 +252,35 @@ export default function ExportPanel({ title, scriptData, plan }) {
           className="btn-primary px-4 py-2 text-sm"
         >
           全部
+        </button>
+        <button
+          type="button"
+          onClick={exportXlsx}
+          className="btn-seal px-4 py-2 text-sm"
+          title="一个工作簿，含排演表、需求单、走位、道具、人物多个 sheet"
+        >
+          Excel 工作簿
+        </button>
+        <button
+          type="button"
+          onClick={() => exportDocx('Word剧本', 'script')}
+          className="btn-ghost px-4 py-2 text-sm"
+        >
+          Word 剧本
+        </button>
+        <button
+          type="button"
+          onClick={() => exportDocx('Word排演表', 'schedule')}
+          className="btn-ghost px-4 py-2 text-sm"
+        >
+          Word 排演表
+        </button>
+        <button
+          type="button"
+          onClick={() => exportDocx('Word需求单', 'briefs')}
+          className="btn-ghost px-4 py-2 text-sm"
+        >
+          Word 需求单
         </button>
         <button type="button" onClick={exportFountain} className="btn-ghost px-4 py-2 text-sm">
           Fountain 剧本

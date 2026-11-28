@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import ExportPanel from './ExportPanel.jsx';
 
 const scriptData = {
@@ -155,5 +155,24 @@ describe('ExportPanel', () => {
     expect(screen.getByRole('status')).toHaveTextContent(
       '当前环境不支持下载，可改用浏览器打印（Ctrl+P）'
     );
+  });
+
+  it('渲染 Excel 与 Word 导出按钮', () => {
+    render(<ExportPanel title="雨夜重逢方案" scriptData={scriptData} plan={plan} />);
+    for (const name of ['Excel 工作簿', 'Word 剧本', 'Word 排演表', 'Word 需求单']) {
+      expect(screen.getByRole('button', { name })).toBeInTheDocument();
+    }
+  });
+
+  it('点击 Excel 工作簿动态生成并触发下载', async () => {
+    render(<ExportPanel title="雨夜重逢方案" scriptData={scriptData} plan={plan} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Excel 工作簿' }));
+    await waitFor(() => expect(click).toHaveBeenCalled(), { timeout: 5000 });
+  });
+
+  it('点击 Word 剧本动态生成并触发下载', async () => {
+    render(<ExportPanel title="雨夜重逢方案" scriptData={scriptData} plan={plan} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Word 剧本' }));
+    await waitFor(() => expect(click).toHaveBeenCalled(), { timeout: 5000 });
   });
 });

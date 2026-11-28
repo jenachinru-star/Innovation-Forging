@@ -400,7 +400,7 @@ export function toFountain({ title, scriptData } = {}) {
 /**
  * 道具清单 CSV：每场次每道具一行，便于排演前逐项核对。
  */
-export function toPropsCsv(scriptData) {
+export function propsRows(scriptData) {
   const scenes = asArray(scriptData?.scenes);
   const rows = [];
   scenes.forEach((scene, index) => {
@@ -409,13 +409,18 @@ export function toPropsCsv(scriptData) {
       rows.push({ 场次: label, 道具: text(prop) });
     }
   });
-  return toCsv(rows, ['场次', '道具']);
+  return { headers: ['场次', '道具'], rows };
+}
+
+export function toPropsCsv(scriptData) {
+  const { headers, rows } = propsRows(scriptData);
+  return toCsv(rows, headers);
 }
 
 /**
  * 人物出场统计 CSV：每个人物一行，列出出场场次与次数。
  */
-export function toCharacterAppearanceCsv(scriptData) {
+export function appearanceRows(scriptData) {
   const scenes = asArray(scriptData?.scenes);
   const names = Array.from(
     new Set(asArray(scriptData?.characters).map((c) => c && c.name).filter(Boolean))
@@ -426,5 +431,122 @@ export function toCharacterAppearanceCsv(scriptData) {
       .map((scene, index) => sceneLabel(scene, index));
     return { 人物: name, 出场场次: appearances.join('、'), 出场次数: appearances.length };
   });
-  return toCsv(rows, ['人物', '出场场次', '出场次数']);
+  return { headers: ['人物', '出场场次', '出场次数'], rows };
+}
+
+export function toCharacterAppearanceCsv(scriptData) {
+  const { headers, rows } = appearanceRows(scriptData);
+  return toCsv(rows, headers);
+}
+
+export function scheduleRows(scriptData) {
+  const rows = asArray(scriptData?.scenes).map((scene, index) => ({
+    场次: sceneLabel(scene, index),
+    地点: text(scene?.location),
+    出场人物: joinList(scene?.characters),
+    在场人物: joinList(scene?.presentCharacters),
+    道具: joinList(scene?.props),
+    舞台说明: joinList(scene?.stageDirections),
+    时长: scene?.estimatedMinutes != null ? `${scene.estimatedMinutes} 分钟` : '',
+    剧情摘要: text(scene?.summary),
+  }));
+  return {
+    headers: ['场次', '地点', '出场人物', '在场人物', '道具', '舞台说明', '时长', '剧情摘要'],
+    rows,
+  };
+}
+
+export function briefRows(plan) {
+  const rows = asArray(plan?.briefs).map((brief) => ({
+    部门: DEPARTMENT_LABELS[brief?.department] || '待确认',
+    场次: brief?.sceneNumber != null ? `第 ${brief.sceneNumber} 场` : '',
+    原话: text(brief?.original),
+    条目: joinList(brief?.items),
+    待确认: joinList(brief?.uncertain),
+    状态: text(brief?.status || 'draft'),
+    截止: text(brief?.dueDate),
+  }));
+  return { headers: ['部门', '场次', '原话', '条目', '待确认', '状态', '截止'], rows };
+}
+
+export function stagingRows(plan) {
+  const placements = asArray(plan?.staging?.placements).map((placement) => ({
+    类型: '走位',
+    部门: '',
+    场次: placement?.sceneNumber != null ? `第 ${placement.sceneNumber} 场` : '',
+    内容: `${text(placement?.characterId)} (${text(placement?.x)}, ${text(placement?.y)})`,
+  }));
+  const cues = asArray(plan?.cues).map((cue) => ({
+    类型: '提示',
+    部门: DEPARTMENT_LABELS[cue?.department] || text(cue?.department),
+    场次: cue?.sceneNumber != null ? `第 ${cue.sceneNumber} 场` : '',
+    内容: `${text(cue?.content)}${cue?.trigger?.quote ? `（绑定：${text(cue.trigger.quote)}）` : ''}`,
+  }));
+  return { headers: ['类型', '部门', '场次', '内容'], rows: [...placements, ...cues] };
+}
+
+function asSheet(name, tableData) {
+  const headers = asArray(tableData?.headers);
+  return {
+    name,
+    headers,
+    rows: asArray(tableData?.rows),
+    widths: headers.map((header) => Math.max(10, Math.min(40, String(header).length * 2 + 8))),
+  };
+}
+
+const XLSX_BUILDERS = {
+  schedule: (scriptData, plan) => [asSheet('排演准备表', scheduleRows(scriptData))],
+  briefs: (scriptData, plan) => [asSheet('部门需求单', briefRows(plan))],
+  staging: (scriptData, plan) => [asSheet('走位与提示', stagingRows(plan))],
+  props: (scriptData, plan) => [asSheet('道具清单', propsRows(scriptData))],
+  appearance: (scriptData, plan) => [asSheet('人物出场', appearanceRows(scriptData))],
+};
+
+export function toXlsxModel({ kind = 'all', scriptData, plan } = {}) {
+  if (kind === 'all') {
+    return {
+      sheets: [
+        asSheet('排演准备表', scheduleRows(scriptData)),
+        asSheet('部门需求单', briefRows(plan)),
+        asSheet('走位与提示', stagingRows(plan)),
+        asSheet('道具清单', propsRows(scriptData)),
+        asSheet('人物出场', appearanceRows(scriptData)),
+      ],
+    };
+  }
+  const builder = XLSX_BUILDERS[kind];
+  return { sheets: builder ? builder(scriptData, plan) : [] };
+}
+
+export function toDocxModel({ kind = 'script', title, scriptData, plan } = {}) {
+  const docTitle = text(title) || text(plan?.name) || text(scriptData?.summary) || '舞台方案';
+  const sections = [];
+
+  if (kind === 'script' || kind === 'all') {
+    asArray(scriptData?.scenes).forEach((scene, index) => {
+      sections.push({ type: 'heading', text: sceneLabel(scene, index) });
+      if (text(scene?.location)) sections.push({ type: 'paragraph', text: `地点：${text(scene.location)}` });
+      asArray(scene?.stageDirections).forEach((direction) =>
+        sections.push({ type: 'paragraph', text: text(direction) })
+      );
+      asArray(scene?.lines).forEach((line) =>
+        sections.push({ type: 'paragraph', text: `${text(line?.speaker)}：${text(line?.text)}` })
+      );
+    });
+  }
+
+  if (kind === 'schedule' || kind === 'all') {
+    const table = scheduleRows(scriptData);
+    sections.push({ type: 'heading', text: '排演准备表' });
+    sections.push({ type: 'table', headers: table.headers, rows: table.rows });
+  }
+
+  if (kind === 'briefs' || kind === 'all') {
+    const table = briefRows(plan);
+    sections.push({ type: 'heading', text: '部门需求单' });
+    sections.push({ type: 'table', headers: table.headers, rows: table.rows });
+  }
+
+  return { title: docTitle, sections };
 }
