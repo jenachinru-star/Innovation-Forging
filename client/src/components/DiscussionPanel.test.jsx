@@ -154,9 +154,12 @@ describe('DiscussionPanel 抽屉', () => {
 
   it('待办转为排练待办，合并并保留已有项', () => {
     const plan = {
-      rehearsals: [
-        { notes: '', decisions: [], openQuestions: [], todos: [{ text: '已有待办', done: false }] },
-      ],
+      rehearsalNotes: {
+        notes: '',
+        decisions: [],
+        openQuestions: [],
+        todos: [{ text: '已有待办', done: false }],
+      },
       discussions: [
         {
           id: 'disc-a',
@@ -180,7 +183,12 @@ describe('DiscussionPanel 抽屉', () => {
 
   it('转换待办时对重复项去重', () => {
     const plan = {
-      rehearsals: [{ todos: [{ text: '重复待办', done: false }] }],
+      rehearsalNotes: {
+        notes: '',
+        decisions: [],
+        openQuestions: [],
+        todos: [{ text: '重复待办', done: false }],
+      },
       discussions: [
         {
           id: 'disc-b',

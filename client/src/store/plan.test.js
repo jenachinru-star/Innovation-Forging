@@ -6,6 +6,7 @@ describe('createPlan', () => {
     const plan = createPlan('stage', '我的舞台方案');
     expect(plan.type).toBe('stage');
     expect(plan.name).toBe('我的舞台方案');
+    expect(plan.sourceMaterial).toBe('');
     expect(plan.segments).toEqual([]);
     expect(plan.cues).toEqual([]);
     expect(plan.briefs).toEqual([]);
@@ -14,6 +15,23 @@ describe('createPlan', () => {
 });
 
 describe('planReducer', () => {
+  it('setSourceMaterial 写入原始素材且不改动其他字段', () => {
+    const state = createPlan('stage', '方案');
+    const next = planReducer(state, {
+      type: 'setSourceMaterial',
+      material: '一对老朋友在病房重逢。',
+    });
+    expect(next.sourceMaterial).toBe('一对老朋友在病房重逢。');
+    expect(next.name).toBe('方案');
+    expect(state.sourceMaterial).toBe('');
+  });
+
+  it('setSourceMaterial 收到非字符串时回退为空串', () => {
+    const state = createPlan('stage', '方案');
+    const next = planReducer(state, { type: 'setSourceMaterial', material: 123 });
+    expect(next.sourceMaterial).toBe('');
+  });
+
   it('addCue 追加草稿状态的提示点并保留 sceneNumber', () => {
     const state = createPlan('stage', '方案');
     const next = planReducer(state, {
@@ -215,7 +233,7 @@ describe('planReducer', () => {
     expect(next.impacts.find((impact) => impact.id === second.id).status).toBe('keptOld');
   });
 
-  it('setRehearsalNotes 把整理结果写入第一条排练记录并在缺失时创建', () => {
+  it('setRehearsalNotes 把整理结果写入排练笔记对象（与日历事件分离）', () => {
     const state = createPlan('stage', '方案');
     const payload = {
       notes: '开场先暗场\n灯什么时候亮？\n#确认钥匙位置',
@@ -226,20 +244,30 @@ describe('planReducer', () => {
 
     const next = planReducer(state, { type: 'setRehearsalNotes', payload });
 
-    expect(next.rehearsals).toHaveLength(1);
-    expect(next.rehearsals[0].id).toBe('reh-1');
-    expect(next.rehearsals[0].notes).toBe(payload.notes);
-    expect(next.rehearsals[0].decisions).toEqual(['开场先暗场']);
-    expect(next.rehearsals[0].openQuestions).toEqual(['灯什么时候亮？']);
-    expect(next.rehearsals[0].todos).toEqual([{ text: '确认钥匙位置', done: false }]);
+    expect(next.rehearsalNotes.notes).toBe(payload.notes);
+    expect(next.rehearsalNotes.decisions).toEqual(['开场先暗场']);
+    expect(next.rehearsalNotes.openQuestions).toEqual(['灯什么时候亮？']);
+    expect(next.rehearsalNotes.todos).toEqual([{ text: '确认钥匙位置', done: false }]);
+    // 日历事件不受影响，仍为空
+    expect(next.rehearsalEvents).toEqual([]);
 
     const again = planReducer(next, {
       type: 'setRehearsalNotes',
       payload: { ...payload, decisions: ['改主意'] },
     });
-    expect(again.rehearsals).toHaveLength(1);
-    expect(again.rehearsals[0].id).toBe('reh-1');
-    expect(again.rehearsals[0].decisions).toEqual(['改主意']);
+    expect(again.rehearsalNotes.decisions).toEqual(['改主意']);
+  });
+
+  it('addRehearsal 写入日历事件，不碰排练笔记', () => {
+    const state = createPlan('stage', '方案');
+    const next = planReducer(state, {
+      type: 'addRehearsal',
+      rehearsal: { date: '2026-12-01', location: 'A厅', notes: ['带道具'] },
+    });
+    expect(next.rehearsalEvents).toHaveLength(1);
+    expect(next.rehearsalEvents[0].date).toBe('2026-12-01');
+    expect(next.rehearsalEvents[0].id).toBeTruthy();
+    expect(next.rehearsalNotes.notes).toBe('');
   });
 
   it('可重命名作品并保存视觉风格', () => {
@@ -274,6 +302,26 @@ describe('planReducer', () => {
     });
     expect(replaced.assets).toHaveLength(1);
     expect(replaced.assets[0].status).toBe('stale');
+  });
+
+  it('媒体确认总开关可独立切换且保留授权信息', () => {
+    const initial = planReducer(createPlan('stage', '方案'), {
+      type: 'setAIConsent',
+      value: true,
+    });
+    const turnedOff = planReducer(initial, {
+      type: 'setMediaConfirmRequired',
+      value: false,
+    });
+    expect(turnedOff.aiConsent.mediaConfirmRequired).toBe(false);
+    expect(turnedOff.aiConsent.text).toBe(true);
+    expect(turnedOff.aiConsent.authorizedAt).toBe(initial.aiConsent.authorizedAt);
+
+    const turnedOn = planReducer(turnedOff, {
+      type: 'setMediaConfirmRequired',
+      value: true,
+    });
+    expect(turnedOn.aiConsent.mediaConfirmRequired).toBe(true);
   });
 
   it('可添加、变换和删除舞台白模对象', () => {

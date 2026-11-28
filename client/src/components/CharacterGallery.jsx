@@ -1,8 +1,15 @@
 import { useState } from 'react';
 import { ASSET_STATUS } from '@director/shared/constants/status.js';
 import { buildStylePrompt } from '../data/styles.js';
+import { useMediaConfirm } from '../media/MediaConfirmProvider.jsx';
 
-export default function CharacterGallery({ characters, styleProfile, assets = [], dispatch }) {
+export default function CharacterGallery({
+  characters,
+  styleProfile,
+  assets = [],
+  aiConsent,
+  dispatch,
+}) {
   const initialImages = Object.fromEntries(
     (Array.isArray(assets) ? assets : [])
       .filter((asset) => asset?.type === 'character' && asset?.characterName && asset?.url)
@@ -11,8 +18,17 @@ export default function CharacterGallery({ characters, styleProfile, assets = []
   const [images, setImages] = useState(initialImages);
   const [busyName, setBusyName] = useState('');
   const [error, setError] = useState('');
+  const mediaConfirm = useMediaConfirm();
 
   async function generate(c) {
+    if (aiConsent?.mediaConfirmRequired && mediaConfirm) {
+      const ok = await mediaConfirm.confirm({
+        kind: 'character',
+        targetLabel: c.name,
+        prompt: c.description,
+      });
+      if (!ok) return;
+    }
     setBusyName(c.name);
     try {
       const res = await fetch('/api/character/generate-image', {

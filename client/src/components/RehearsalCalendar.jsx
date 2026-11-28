@@ -16,7 +16,7 @@ export default function RehearsalCalendar({ plan, dispatch }) {
   const [selectedDate, setSelectedDate] = useState('');
   const [form, setForm] = useState({ location: '', notes: '' });
 
-  const rehearsals = Array.isArray(plan?.rehearsals) ? plan.rehearsals : [];
+  const rehearsals = Array.isArray(plan?.rehearsalEvents) ? plan.rehearsalEvents : [];
   const byDate = useMemo(() => {
     const map = new Map();
     for (const r of rehearsals) {

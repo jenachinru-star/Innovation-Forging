@@ -43,18 +43,15 @@ describe('RehearsalPanel', () => {
     );
   });
 
-  it('从 plan.rehearsals[0] 读取已保存的整理结果', () => {
+  it('从 plan.rehearsalNotes 读取已保存的整理结果', () => {
     const plan = {
       impacts: [],
-      rehearsals: [
-        {
-          id: 'reh-1',
-          notes: '开场先暗场\n灯什么时候亮？\n#确认钥匙位置',
-          decisions: ['开场先暗场'],
-          openQuestions: ['灯什么时候亮？'],
-          todos: [{ text: '确认钥匙位置', done: false }],
-        },
-      ],
+      rehearsalNotes: {
+        notes: '开场先暗场\n灯什么时候亮？\n#确认钥匙位置',
+        decisions: ['开场先暗场'],
+        openQuestions: ['灯什么时候亮？'],
+        todos: [{ text: '确认钥匙位置', done: false }],
+      },
     };
 
     render(<RehearsalPanel plan={plan} dispatch={() => {}} />);

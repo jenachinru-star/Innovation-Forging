@@ -168,6 +168,7 @@ export default function ResultTabs({
             characters={scriptData.characters}
             styleProfile={plan?.style}
             assets={plan?.assets}
+            aiConsent={plan?.aiConsent}
             dispatch={dispatch}
           />
         )}

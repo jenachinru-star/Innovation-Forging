@@ -19,7 +19,6 @@ import { nextId } from '../store/plan.js';
 import { splitBrief } from '@director/shared/rules/briefs.js';
 import { DISCUSSION_STATUS } from '@director/shared/constants/status.js';
 import { SAMPLE_DISCUSSION } from '../data/sampleDiscussion.js';
-import CollectionPanel from './CollectionPanel.jsx';
 
 function blobToBase64(blob) {
   return new Promise((resolve, reject) => {
@@ -269,7 +268,7 @@ export default function DiscussionPanel({ open, onClose, plan, dispatch }) {
     const todos = Array.isArray(item.summary?.todos) ? item.summary.todos : [];
     if (!todos.length || item.converted?.todos) return;
 
-    const first = Array.isArray(plan.rehearsals) ? plan.rehearsals[0] : null;
+    const first = plan.rehearsalNotes || null;
     const currentTodos = Array.isArray(first?.todos) ? first.todos : [];
     const existing = new Set(currentTodos.map((t) => t?.text));
     const merged = [...currentTodos];
@@ -315,6 +314,77 @@ export default function DiscussionPanel({ open, onClose, plan, dispatch }) {
     });
   }
 
+  // 一键把所有未转换的待办并入排练盘、变更并入部门需求
+  function convertAll() {
+    const first = plan.rehearsalNotes || null;
+    const mergedTodos = Array.isArray(first?.todos) ? [...first.todos] : [];
+    const todoTexts = new Set(mergedTodos.map((t) => t?.text));
+    const todoTouched = [];
+
+    for (const item of discussions) {
+      if (item.converted?.todos) continue;
+      const todos = Array.isArray(item.summary?.todos) ? item.summary.todos : [];
+      if (!todos.length) continue;
+      for (const text of todos) {
+        if (!todoTexts.has(text)) {
+          mergedTodos.push({ text, done: false });
+          todoTexts.add(text);
+        }
+      }
+      todoTouched.push(item);
+    }
+
+    if (todoTouched.length) {
+      dispatch({
+        type: 'setRehearsalNotes',
+        payload: {
+          notes: first?.notes ?? '',
+          decisions: first?.decisions ?? [],
+          openQuestions: first?.openQuestions ?? [],
+          todos: mergedTodos,
+        },
+      });
+    }
+
+    const existingOriginals = new Set(
+      (Array.isArray(plan.briefs) ? plan.briefs : []).map((b) => b?.original)
+    );
+    const changeTouched = [];
+    for (const item of discussions) {
+      if (item.converted?.changes) continue;
+      const changes = Array.isArray(item.summary?.changes) ? item.summary.changes : [];
+      if (!changes.length) continue;
+      for (const change of changes) {
+        for (const brief of splitBrief(change)) {
+          if (!existingOriginals.has(brief.original)) {
+            dispatch({ type: 'addBrief', brief });
+            existingOriginals.add(brief.original);
+          }
+        }
+      }
+      changeTouched.push(item);
+    }
+
+    // 每条讨论只更新一次，合并 todos/changes 标记，避免浅合并互相覆盖
+    const todoIds = new Set(todoTouched.map((d) => d.id));
+    const changeIds = new Set(changeTouched.map((d) => d.id));
+    const touchedIds = new Set([...todoIds, ...changeIds]);
+    for (const id of touchedIds) {
+      const item = discussions.find((d) => d.id === id);
+      dispatch({
+        type: 'updateDiscussion',
+        id,
+        patch: {
+          converted: {
+            ...item.converted,
+            ...(todoIds.has(id) ? { todos: true } : {}),
+            ...(changeIds.has(id) ? { changes: true } : {}),
+          },
+        },
+      });
+    }
+  }
+
   function loadSampleDiscussion() {
     dispatch({ type: 'addDiscussion', discussion: { ...SAMPLE_DISCUSSION } });
   }
@@ -329,6 +399,13 @@ export default function DiscussionPanel({ open, onClose, plan, dispatch }) {
     (sum, item) => sum + (Array.isArray(item.summary?.todos) ? item.summary.todos.length : 0),
     0
   );
+
+  const pendingConvert = discussions.reduce((sum, item) => {
+    let n = 0;
+    if (!item.converted?.todos && (item.summary?.todos || []).length) n += 1;
+    if (!item.converted?.changes && (item.summary?.changes || []).length) n += 1;
+    return sum + n;
+  }, 0);
 
   return (
     <>
@@ -366,6 +443,20 @@ export default function DiscussionPanel({ open, onClose, plan, dispatch }) {
             <p className="disc-processing">
               <Loader size={14} className="disc-spin" /> 正在转写与梳理，请稍候……
             </p>
+          )}
+
+          {pendingConvert > 0 && (
+            <div className="disc-convert-all-wrap">
+              <button
+                type="button"
+                className="disc-convert-all"
+                data-testid="convert-all"
+                disabled={busy}
+                onClick={convertAll}
+              >
+                <ListChecks size={15} aria-hidden /> 一键全部转入（{pendingConvert} 组待办/变更）
+              </button>
+            </div>
           )}
 
           {/* ===== 语音记录：录音/文字入口 + 转写气泡 ===== */}
@@ -561,8 +652,6 @@ export default function DiscussionPanel({ open, onClose, plan, dispatch }) {
                   );
                 })
               )}
-
-              <CollectionPanel plan={plan} dispatch={dispatch} />
             </div>
           )}
         </div>

@@ -15,6 +15,7 @@ import {
   Package,
   Route,
   Clapperboard,
+  Magnet,
 } from 'lucide-react';
 import { DEPARTMENTS, DEPARTMENT_LABELS } from '@director/shared/rules/briefs.js';
 import { CUE_STATUS_OPTIONS, CUE_STATUS } from '@director/shared/constants/status.js';
@@ -31,6 +32,9 @@ import {
 import { getScene, hasScene, sceneLines, actorsFor } from '../stage/actors.js';
 import StageCanvas from '../stage/StageCanvas.jsx';
 import { mergeStageSettings } from '../stage/stageSettings.js';
+import { computeSnap } from '../stage/snapping.js';
+import { hitTest, toggleInSelection } from '../stage/selection.js';
+import { findOutOfBoundsActors, STAGE_TEMPLATES } from '../stage/templates.js';
 
 const DURATION = 330; // 时间轴总时长（秒），对齐设计稿 05:30
 
@@ -81,6 +85,13 @@ export default function StageBlocking({
   const [objectKind, setObjectKind] = useState('table');
   const [recordPath, setRecordPath] = useState(false);
   const [pathDraft, setPathDraft] = useState([]);
+  const [snapEnabled, setSnapEnabled] = useState(false);
+  const [snapGuides, setSnapGuides] = useState([]);
+  const snapGuidesRef = useRef([]);
+  const [selectedActorIds, setSelectedActorIds] = useState([]);
+  const [marquee, setMarquee] = useState(null);
+  const multiDragRef = useRef(null);
+  const positionsRef = useRef({});
   const [viewMode, setViewMode] = useState('plan');
   const [stageTab, setStageTab] = useState('stage');
   const [dispatchTab, setDispatchTab] = useState('cue');
@@ -160,6 +171,26 @@ export default function StageBlocking({
     tweenRef.current = tween;
     return () => tween.kill();
   }, []);
+
+  // Esc 清空角色选择
+  useEffect(() => {
+    const onKeyDown = (event) => {
+      if (event.key === 'Escape') setSelectedActorIds([]);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  // 框选结束：命中当前场次角色，Shift 时追加、否则替换
+  function handleMarqueeEnd(marqueeRect, shiftKey) {
+    const ids = hitTest(marqueeRect, konvaActors.map((a) => ({ id: a.id, x: a.x, y: a.y, radius: 26 })));
+    setSelectedActorIds((prev) => (shiftKey ? Array.from(new Set([...prev, ...ids])) : ids));
+  }
+
+  // 点选角色：Shift 切换、否则单选
+  function handleActorSelect(actorId, shiftKey) {
+    setSelectedActorIds((prev) => (shiftKey ? toggleInSelection(prev, actorId) : [actorId]));
+  }
 
   function togglePlay() {
     const tween = tweenRef.current;
@@ -328,6 +359,17 @@ export default function StageBlocking({
   function handleActorDragStart(event, actor) {
     if (locked) return;
     setDraggingId(actor.id);
+    // 多选拖动：记录全部选中节点的起始位置，move 时按同一 delta 平移
+    if (selectedActorIds.includes(actor.id) && selectedActorIds.length > 1) {
+      const snapshot = {};
+      for (const id of selectedActorIds) {
+        const node = konvaActors.find((item) => item.id === id);
+        if (node) snapshot[id] = { x: node.x, y: node.y };
+      }
+      multiDragRef.current = snapshot;
+    } else {
+      multiDragRef.current = null;
+    }
     if (recordPath) {
       pathRef.current = [{ x: event.target.x(), y: event.target.y() }];
       setPathDraft(pathRef.current);
@@ -337,22 +379,54 @@ export default function StageBlocking({
   function handleActorDragMove(event, actor) {
     const pos = nodePosition(event);
     setPositions((prev) => {
-      const forScene = prev[sceneNumber] && typeof prev[sceneNumber] === 'object' ? prev[sceneNumber] : {};
-      return { ...prev, [sceneNumber]: { ...forScene, [actor.id]: pos } };
+      const baseScene = prev[sceneNumber] && typeof prev[sceneNumber] === 'object' ? prev[sceneNumber] : {};
+      let forScene;
+      if (multiDragRef.current) {
+        const dx = pos.x - multiDragRef.current[actor.id].x;
+        const dy = pos.y - multiDragRef.current[actor.id].y;
+        forScene = {};
+        for (const id of Object.keys(multiDragRef.current)) {
+          const start = multiDragRef.current[id];
+          forScene[id] = {
+            x: clamp(start.x + dx, 0, VIEW_W),
+            y: clamp(start.y + dy, 0, VIEW_H),
+          };
+        }
+      } else {
+        forScene = { ...baseScene, [actor.id]: pos };
+      }
+      const next = { ...prev, [sceneNumber]: forScene };
+      positionsRef.current = next;
+      return next;
     });
     if (recordPath) {
       pathRef.current = [...pathRef.current, pos];
       setPathDraft(pathRef.current);
     }
+    if (snapEnabled) setSnapGuides([...snapGuidesRef.current]);
   }
 
   function handleActorDragEnd(event, actor) {
     const pos = nodePosition(event);
     setDraggingId(null);
-    dispatch?.({
-      type: 'setPlacement',
-      placement: { sceneNumber, characterId: actor.id, x: pos.x, y: pos.y },
-    });
+    snapGuidesRef.current = [];
+    setSnapGuides([]);
+    if (multiDragRef.current) {
+      const scenePositions = positionsRef.current[sceneNumber] || {};
+      for (const id of Object.keys(multiDragRef.current)) {
+        const finalNodePos = scenePositions[id] || (id === actor.id ? pos : multiDragRef.current[id]);
+        dispatch?.({
+          type: 'setPlacement',
+          placement: { sceneNumber, characterId: id, x: finalNodePos.x, y: finalNodePos.y },
+        });
+      }
+      multiDragRef.current = null;
+    } else {
+      dispatch?.({
+        type: 'setPlacement',
+        placement: { sceneNumber, characterId: actor.id, x: pos.x, y: pos.y },
+      });
+    }
     if (recordPath && pathRef.current.length > 1) {
       dispatch?.({
         type: 'addPath',
@@ -412,6 +486,11 @@ export default function StageBlocking({
         },
       },
     });
+  }
+
+  // 切换舞台模板：整体替换台口/前缘/边界/门/网格，走位坐标保留，越界角色给出警示。
+  function handleTemplateChange(event) {
+    dispatch?.({ type: 'applyStageTemplate', templateId: event.target.value });
   }
 
   // 导出当前画布为 2 倍像素 PNG。
@@ -509,6 +588,34 @@ export default function StageBlocking({
   });
   const stageSettings = mergeStageSettings(plan?.staging?.stage);
 
+  // 切换模板后落在有效舞台区域外的角色，用于节点警示与顶部提示。
+  const outOfBoundsActorIds = useMemo(
+    () => findOutOfBoundsActors(konvaActors, stageSettings),
+    [konvaActors, stageSettings]
+  );
+
+  // 磁吸目标：当前场次其他角色（半径固定 26），拖拽中这些目标不动，快照随渲染刷新即可。
+  const snapTargets = konvaActors
+    .filter((actor) => actor.id !== draggingId)
+    .map((actor) => ({ id: actor.id, x: actor.x, y: actor.y, radius: 26 }));
+
+  // 生产模式拖拽约束：关闭时仅边界 clamp；开启时走磁吸纯函数，辅助线写 ref 供 onDragMove 渲染。
+  function makeActorDragBound() {
+    if (!snapEnabled) {
+      return (pos) => ({ x: clamp(pos.x, 0, VIEW_W), y: clamp(pos.y, 0, VIEW_H) });
+    }
+    return (pos) => {
+      const result = computeSnap(pos, {
+        targets: snapTargets,
+        frame: stageSettings.frame,
+        gridSpacing: stageSettings.grid.spacing,
+        gridEnabled: true,
+      });
+      snapGuidesRef.current = result.guides;
+      return { x: result.x, y: result.y };
+    };
+  }
+
   const viewButtons = [
     { id: 'plan', label: '2D' },
     { id: '3d', label: '3D' },
@@ -562,6 +669,16 @@ export default function StageBlocking({
         >
           记录走位轨迹
         </button>
+        <button
+          type="button"
+          className={snapEnabled ? 'is-active' : ''}
+          aria-pressed={snapEnabled}
+          data-testid="snap-toggle"
+          title="磁吸对齐：角色边缘/中心、舞台中线、网格"
+          onClick={() => setSnapEnabled((value) => !value)}
+        >
+          <Magnet size={14} aria-hidden /> 磁吸
+        </button>
         <button type="button" data-testid="export-png" title="导出当前画布为 PNG" onClick={handleExportPng}>
           导出 PNG
         </button>
@@ -608,6 +725,20 @@ export default function StageBlocking({
                   );
                 })}
               </div>
+              <div className="stage-template-select" data-testid="stage-template-select">
+                <label htmlFor="stage-template" className="sr-only">舞台模板</label>
+                <select
+                  id="stage-template"
+                  className="field"
+                  value={stageSettings.template}
+                  onChange={handleTemplateChange}
+                  aria-label="舞台模板"
+                >
+                  {STAGE_TEMPLATES.map((tpl) => (
+                    <option key={tpl.id} value={tpl.id}>{tpl.label}</option>
+                  ))}
+                </select>
+              </div>
               <div className="stage-tools" role="group" aria-label="舞台工具">
                 {toolButtons.map((tool) => {
                   const Icon = tool.icon;
@@ -652,6 +783,16 @@ export default function StageBlocking({
                 {selectedObjectId && (
                   <span className="muted text-xs">选中对象后可在画布拖动调整</span>
                 )}
+              </div>
+            )}
+
+            {outOfBoundsActorIds.length > 0 && (
+              <div className="stage-out-of-bounds" data-testid="stage-out-of-bounds" role="alert">
+                {outOfBoundsActorIds.length} 个角色在当前舞台区域外：
+                {outOfBoundsActorIds
+                  .map((id) => konvaActors.find((a) => a.id === id)?.label)
+                  .filter(Boolean)
+                  .join('、')}
               </div>
             )}
 
@@ -732,6 +873,12 @@ export default function StageBlocking({
                   stageEditable={stageTab === 'stage'}
                   stageRef={konvaStageRef}
                   locked={locked}
+                  guides={snapGuides}
+                  makeActorDragBound={makeActorDragBound}
+                  selectedActorIds={selectedActorIds}
+                  outOfBoundsActorIds={outOfBoundsActorIds}
+                  onMarqueeEnd={handleMarqueeEnd}
+                  onActorSelect={handleActorSelect}
                   onFrameDragEnd={handleFrameDragEnd}
                   onDoorDragEnd={handleDoorDragEnd}
                   onActorDragStart={handleActorDragStart}

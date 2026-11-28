@@ -14,6 +14,7 @@ import {
 import { chatAssistant } from '../api/assistant.js';
 import { ASSET_STATUS } from '@director/shared/constants/status.js';
 import { nextId } from '../store/plan.js';
+import { useMediaConfirm } from '../media/MediaConfirmProvider.jsx';
 
 // ===== 右侧 4 个增强面板的选项 =====
 const IMAGE_TYPES = [
@@ -89,6 +90,7 @@ export default function AssistantModal({ open, onClose, plan, dispatch, context 
   const [messages, setMessages] = useState(stored);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
+  const mediaConfirm = useMediaConfirm();
   const [enhance, setEnhance] = useState(EMPTY_ENHANCE);
   const [savedUrls, setSavedUrls] = useState(() => new Set());
   const scrollRef = useRef(null);
@@ -126,6 +128,17 @@ export default function AssistantModal({ open, onClose, plan, dispatch, context 
   async function handleSend(text) {
     const content = (text ?? input).trim();
     if (!content || loading) return;
+
+    // 助手可能在后端调用生图工具，发送前按总开关确认
+    if (plan?.aiConsent?.mediaConfirmRequired && mediaConfirm) {
+      const ok = await mediaConfirm.confirm({
+        kind: 'image',
+        targetLabel: 'AI 助手',
+        prompt: content,
+      });
+      if (!ok) return;
+    }
+
     const userMsg = makeMessage('user', content);
     const next = [...messages, userMsg];
     persistMessages(next);

@@ -8,6 +8,10 @@ export default function ActorNode({
   theme,
   isWire,
   locked,
+  selected,
+  outOfBounds,
+  dragBoundFunc: externalDragBound,
+  onSelect,
   onDragStart,
   onDragMove,
   onDragEnd,
@@ -15,24 +19,33 @@ export default function ActorNode({
   const { id, label, x, y, imageUrl, dragging } = actor;
   const [image] = useImage(isWire ? undefined : imageUrl);
 
+  const defaultDragBound = (pos) => ({
+    x: clamp(pos.x, 0, VIEW_W),
+    y: clamp(pos.y, 0, VIEW_H),
+  });
+
   return (
     <Group
       id={`actor-${id}`}
       x={x}
       y={y}
       draggable={!locked}
-      dragBoundFunc={(pos) => ({
-        x: clamp(pos.x, 0, VIEW_W),
-        y: clamp(pos.y, 0, VIEW_H),
-      })}
+      dragBoundFunc={externalDragBound || defaultDragBound}
+      onClick={(event) => onSelect?.(event.evt?.shiftKey)}
       onDragStart={(event) => onDragStart?.(event, actor)}
       onDragMove={(event) => onDragMove?.(event, actor)}
       onDragEnd={(event) => onDragEnd?.(event, actor)}
     >
+      {selected && (
+        <Circle radius={32} stroke="#38bdf8" strokeWidth={2} listening={false} />
+      )}
+      {outOfBounds && !selected && (
+        <Circle radius={32} stroke="#f97316" strokeWidth={2} dash={[4, 4]} listening={false} />
+      )}
       <Circle
         radius={26}
         fill={theme.actorFill}
-        stroke={dragging ? theme.seal : theme.actorStroke}
+        stroke={dragging ? theme.seal : selected ? '#38bdf8' : theme.actorStroke}
         strokeWidth={2}
       />
 

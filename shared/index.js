@@ -133,11 +133,15 @@ export function createEmptyProductionPlan(type, name) {
     type: toStr(type),
     name: toStr(name),
     sourceVersion: '',
+    sourceMaterial: '',
     segments: [],
     cues: [],
     briefs: [],
     staging: null,
     rehearsals: [],
+    rehearsalNotes: { notes: '', decisions: [], openQuestions: [], todos: [] },
+    rehearsalEvents: [],
+    aiConsent: { text: false, authorizedAt: null, mediaConfirmRequired: true },
     impacts: [],
   };
 }

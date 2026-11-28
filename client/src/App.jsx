@@ -24,7 +24,14 @@ import DiscussionPanel from './components/DiscussionPanel.jsx';
 import AssistantModal from './components/AssistantModal.jsx';
 import TodoMenu from './components/TodoMenu.jsx';
 import AssetLibrary from './components/AssetLibrary.jsx';
+import CollectionPanel from './components/CollectionPanel.jsx';
 import CoreDesk from './components/CoreDesk.jsx';
+import {
+  normalizeRehearsalNotes,
+  normalizeRehearsalEvent,
+  splitLegacyRehearsals,
+} from './rehearsal/rehearsalModel.js';
+import { MediaConfirmProvider } from './media/MediaConfirmProvider.jsx';
 import { User, ChevronDown, LogOut, ArrowLeft, MessageSquare, Sparkles } from 'lucide-react';
 
 const NAV_ITEMS = [
@@ -37,15 +44,44 @@ const NAV_ITEMS = [
   { id: 'rehearsal', mark: '06', label: '排练与影响', phase: '排演', tab: 'rehearsal' },
   { id: 'visuals', mark: '07', label: '视觉制作', phase: '交付', tab: 'visuals' },
   { id: 'library', mark: '10', label: '图片库', phase: '交付' },
+  { id: 'collection', mark: '11', label: '资料收藏', phase: '交付' },
   { id: 'core', mark: '12', label: '核心档', phase: '核心档' },
   { id: 'export', mark: '08', label: '导出与归档', phase: '交付', tab: 'export' },
   { id: 'props', mark: '09', label: '道具清单', phase: '拆解', tab: 'props' },
 ];
 
+// 加载作品时：先做结构迁移，再把旧 rehearsals 拆成笔记/日历事件（幂等）。
+function ensureRehearsalSplit(plan) {
+  if (plan.rehearsalNotes || Array.isArray(plan.rehearsalEvents)) {
+    return {
+      ...plan,
+      rehearsalNotes: normalizeRehearsalNotes(plan.rehearsalNotes),
+      rehearsalEvents: Array.isArray(plan.rehearsalEvents)
+        ? plan.rehearsalEvents.map(normalizeRehearsalEvent)
+        : [],
+    };
+  }
+  const { notes, events } = splitLegacyRehearsals(plan.rehearsals);
+  return { ...plan, rehearsalNotes: notes, rehearsalEvents: events };
+}
+
+// 规整 AI 授权与媒体确认；旧数据缺字段时默认开启媒体确认（默认安全）
+function ensureAiConsent(plan) {
+  const existing = plan.aiConsent && typeof plan.aiConsent === 'object' ? plan.aiConsent : {};
+  return {
+    ...plan,
+    aiConsent: {
+      text: Boolean(existing.text),
+      authorizedAt: existing.authorizedAt || null,
+      mediaConfirmRequired: existing.mediaConfirmRequired !== false,
+    },
+  };
+}
+
 function appPlanReducer(state, action) {
   if (action?.type === 'replacePlan') {
     if (!action.plan || typeof action.plan !== 'object') return state;
-    return migratePlan(action.plan);
+    return ensureAiConsent(ensureRehearsalSplit(migratePlan(action.plan)));
   }
   return planReducer(state, action);
 }
@@ -216,9 +252,11 @@ export default function App() {
     setScriptText(typeof record.scriptText === 'string' ? record.scriptText : '');
     setScriptVersions(Array.isArray(record.scriptVersions) ? record.scriptVersions : []);
     setScriptData(record.scriptData || null);
+    const restoredPlan = record.plan || createPlan('stage', record.name || '我的舞台方案');
+    setMaterial(typeof restoredPlan.sourceMaterial === 'string' ? restoredPlan.sourceMaterial : '');
     dispatch({
       type: 'replacePlan',
-      plan: record.plan || createPlan('stage', record.name || '我的舞台方案'),
+      plan: restoredPlan,
     });
   }
 
@@ -465,6 +503,7 @@ export default function App() {
   function handleReady({ scriptText: text, material: mat, mode }) {
     setScriptText(text);
     setMaterial(mat || '');
+    dispatch({ type: 'setSourceMaterial', material: mat || '' });
     setEntryMode(mode);
     setError('');
     setStep('confirm');
@@ -557,6 +596,7 @@ export default function App() {
   }
 
   return (
+    <MediaConfirmProvider>
     <div data-theme="theatre" className="app-root">
       <a className="skip-link" href="#workspace-main">
         跳到主要内容
@@ -707,6 +747,8 @@ export default function App() {
                 />
               ) : activeNav === 'library' ? (
                 <AssetLibrary plan={plan} />
+              ) : activeNav === 'collection' ? (
+                <CollectionPanel plan={plan} dispatch={dispatch} />
               ) : activeNav === 'core' ? (
                 <CoreDesk scriptData={scriptData} plan={plan} dispatch={dispatch} />
               ) : (
@@ -781,6 +823,7 @@ export default function App() {
 
       {showGuide && <OnboardingGuide onClose={() => setShowGuide(false)} />}
     </div>
+    </MediaConfirmProvider>
   );
 
   function navGroupsMarkup() {

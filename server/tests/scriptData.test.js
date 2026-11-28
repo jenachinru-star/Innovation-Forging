@@ -196,11 +196,15 @@ describe('createEmptyProductionPlan', () => {
       type: 'stage',
       name: '排练',
       sourceVersion: '',
+      sourceMaterial: '',
       segments: [],
       cues: [],
       briefs: [],
       staging: null,
       rehearsals: [],
+      rehearsalNotes: { notes: '', decisions: [], openQuestions: [], todos: [] },
+      rehearsalEvents: [],
+      aiConsent: { text: false, authorizedAt: null, mediaConfirmRequired: true },
       impacts: [],
     });
   });

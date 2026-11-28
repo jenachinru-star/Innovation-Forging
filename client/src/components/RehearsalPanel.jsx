@@ -81,7 +81,7 @@ function ListSection({ title, testId, items, emptyText }) {
 
 export default function RehearsalPanel({ plan, dispatch, scenes }) {
   void scenes;
-  const saved = Array.isArray(plan?.rehearsals) && plan.rehearsals[0] ? plan.rehearsals[0] : null;
+  const saved = plan?.rehearsalNotes || null;
   const [notes, setNotes] = useState(typeof saved?.notes === 'string' ? saved.notes : '');
   const [todoFilter, setTodoFilter] = useState('all');
   const [organized, setOrganized] = useState(() => ({

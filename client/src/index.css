@@ -4665,6 +4665,26 @@ svg.is-wire .stage-path-line {
   gap: 0.3rem;
 }
 
+.stage-template-select .field {
+  height: 2rem;
+  padding: 0 0.45rem;
+  font-size: 0.72rem;
+  color: var(--ink);
+  background: var(--paper-raised);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+
+.stage-out-of-bounds {
+  margin-bottom: 0.5rem;
+  padding: 0.45rem 0.7rem;
+  font-size: 0.72rem;
+  color: #fdba74;
+  background: rgba(249, 115, 22, 0.1);
+  border: 1px solid rgba(249, 115, 22, 0.4);
+  border-radius: 6px;
+}
+
 .stage-tool {
   display: grid;
   width: 2rem;
@@ -6896,6 +6916,35 @@ svg.is-wire .stage-path-line {
   border-color: color-mix(in srgb, var(--confirmed) 40%, transparent);
   cursor: default;
 }
+.disc-convert-all-wrap {
+  margin: 0.2rem 0 0.7rem;
+}
+.disc-convert-all {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  width: 100%;
+  padding: 0.6rem 0.8rem;
+  font-size: 0.85rem;
+  font-family: var(--font-heading);
+  color: #2a2113;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--cue) 88%, #ffffff 12%),
+    var(--cue)
+  );
+  border: 1px solid color-mix(in srgb, var(--cue) 65%, #1a140c);
+  border-radius: 0.55rem;
+  cursor: pointer;
+}
+.disc-convert-all:hover {
+  filter: brightness(1.05);
+}
+.disc-convert-all:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
 .disc-summary-tag {
   padding: 0.12rem 0.5rem;
   font-size: 0.68rem;
@@ -7403,6 +7452,89 @@ svg.is-wire .stage-path-line {
   text-decoration: underline;
 }
 
+/* 资料收藏独立页（项目知识库） */
+.collection-library {
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+}
+.collection-library-head {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+.collection-library-title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: 1.4rem;
+  color: var(--ink);
+}
+.collection-library-sub {
+  margin: 0;
+  font-size: 0.82rem;
+}
+.collection-add {
+  display: flex;
+  gap: 0.55rem;
+  margin-bottom: 0.8rem;
+}
+.collection-add .field {
+  flex: 1;
+  padding: 0.5rem 0.7rem;
+  font-size: 0.85rem;
+}
+.collection-empty {
+  margin: 0;
+  padding: 0.6rem 0.2rem;
+  font-size: 0.85rem;
+  color: var(--ink-muted);
+}
+.collection-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.collection-item {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.6rem;
+  align-items: center;
+  border: 1px solid var(--line);
+  border-radius: 0.4rem;
+  padding: 0.55rem 0.7rem;
+  font-size: 0.85rem;
+}
+.collection-link {
+  color: var(--cue);
+  word-break: break-all;
+  text-decoration: none;
+}
+.collection-link:hover {
+  text-decoration: underline;
+}
+.collection-delete {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink-muted);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  padding: 0.25rem;
+  border-radius: 0.35rem;
+}
+.collection-delete:hover {
+  color: var(--cue);
+  background: var(--paper-raised);
+}
+
 /* 道具清单面板 */
 .props-panel {
   display: flex;
@@ -7550,6 +7682,68 @@ svg.is-wire .stage-path-line {
     rgba(17, 13, 9, 0.66) 45%,
     rgba(17, 13, 9, 0.78) 100%
   );
+}
+
+.media-confirm-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: rgba(8, 6, 4, 0.6);
+  backdrop-filter: blur(2px);
+}
+
+.media-confirm-dialog {
+  width: min(420px, 100%);
+  padding: 1.1rem 1.2rem;
+}
+
+.media-confirm-title {
+  margin-bottom: 0.6rem;
+  font-size: 0.95rem;
+}
+
+.media-confirm-prompt {
+  margin-top: 0.4rem;
+  font-size: 0.75rem;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.media-confirm-fee {
+  margin-top: 0.5rem;
+  font-size: 0.7rem;
+}
+
+.media-confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 0.9rem;
+}
+
+.media-confirm-actions .btn-ghost,
+.media-confirm-actions .btn-seal {
+  padding: 0.4rem 0.9rem;
+  font-size: 0.78rem;
+}
+
+.media-confirm-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.75rem;
+  color: var(--ink-muted);
+}
+
+.visual-toggle-row {
+  display: flex;
+  justify-content: flex-end;
+  margin: 0.2rem 0 0.6rem;
 }
 
 /* 3. 通栏页头：负 margin 顶到内容区左右边缘，子 Tab 叠在横幅内 */

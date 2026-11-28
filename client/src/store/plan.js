@@ -8,6 +8,13 @@ import {
 } from '@director/shared/constants/status.js';
 import { assertStatusTransition } from '@director/shared/rules/statusFlow.js';
 import { mergeStageSettings, normalizeRect } from '../stage/stageSettings.js';
+import { getStageTemplate } from '../stage/templates.js';
+import {
+  defaultRehearsalNotes,
+  normalizeRehearsalNotes,
+  normalizeRehearsalEvent,
+  splitLegacyRehearsals,
+} from '../rehearsal/rehearsalModel.js';
 
 // 状态流转守卫：非法状态跳转被静默拒绝（保留原值），合法跳转与自转放行。
 function applyStatusGuard(kind, list, id, patch) {
@@ -77,6 +84,12 @@ export function planReducer(state, action) {
     case 'renamePlan':
       return { ...current, name: String(action.name || '').trim() || '未命名作品' };
 
+    case 'setSourceMaterial':
+      return {
+        ...current,
+        sourceMaterial: typeof action.material === 'string' ? action.material : '',
+      };
+
     case 'setStyle':
       return {
         ...current,
@@ -89,7 +102,17 @@ export function planReducer(state, action) {
         aiConsent: {
           text: Boolean(action.value),
           authorizedAt: action.value ? new Date().toISOString() : null,
-          mediaConfirmRequired: true,
+          mediaConfirmRequired: current.aiConsent?.mediaConfirmRequired ?? true,
+        },
+      };
+
+    case 'setMediaConfirmRequired':
+      return {
+        ...current,
+        aiConsent: {
+          text: Boolean(current.aiConsent?.text),
+          authorizedAt: current.aiConsent?.authorizedAt || null,
+          mediaConfirmRequired: Boolean(action.value),
         },
       };
 
@@ -296,13 +319,39 @@ export function planReducer(state, action) {
       };
     }
 
+    case 'applyStageTemplate': {
+      const staging = normalizeStaging(current.staging);
+      const tpl = getStageTemplate(action.templateId);
+      // 整体套用模板几何（台口/前缘/边界/门/网格），placements 坐标保留不动，越界由 UI 提示。
+      return {
+        ...current,
+        staging: {
+          ...staging,
+          stage: mergeStageSettings({
+            template: tpl.id,
+            frame: tpl.frame,
+            apron: tpl.apron,
+            bounds: tpl.bounds,
+            doors: tpl.doors,
+            grid: tpl.grid,
+          }),
+        },
+      };
+    }
+
     case 'updateStageSettings': {
       const staging = normalizeStaging(current.staging);
       const prev = staging.stage;
       const patch = asObject(action.patch);
       const next = { ...prev };
 
+      if (patch.template) next.template = patch.template;
+
       if (patch.frame) next.frame = normalizeRect(patch.frame, prev.frame);
+
+      if (patch.apron !== undefined) next.apron = patch.apron;
+
+      if (patch.bounds !== undefined) next.bounds = patch.bounds;
 
       if (patch.doors) {
         const doorPatch = asObject(patch.doors);
@@ -326,54 +375,27 @@ export function planReducer(state, action) {
     }
 
     case 'addRehearsal': {
-      const rehearsals = asArray(current.rehearsals);
-      const rehearsal = asObject(action.rehearsal);
+      const events = asArray(current.rehearsalEvents);
+      const incoming = asObject(action.rehearsal);
+      const event = normalizeRehearsalEvent({
+        ...incoming,
+        id: incoming.id || nextId('rehearsal', events),
+      });
+      return { ...current, rehearsalEvents: [...events, event] };
+    }
+
+    case 'updateRehearsal': {
+      const events = asArray(current.rehearsalEvents);
       return {
         ...current,
-        rehearsals: [
-          ...rehearsals,
-          {
-            id: rehearsal.id || nextId('rehearsal', rehearsals),
-            segmentId: rehearsal.segmentId || '',
-            date: rehearsal.date || '',
-            location: rehearsal.location || '',
-            castIds: asArray(rehearsal.castIds),
-            notes: asArray(rehearsal.notes),
-            decisions: asArray(rehearsal.decisions),
-            openQuestions: asArray(rehearsal.openQuestions),
-            todos: asArray(rehearsal.todos),
-          },
-        ],
+        rehearsalEvents: patchById(events, action.id, action.patch),
       };
     }
 
-    case 'updateRehearsal':
-      return {
-        ...current,
-        rehearsals: patchById(current.rehearsals, action.id, action.patch),
-      };
-
     case 'setRehearsalNotes': {
-      const rehearsals = asArray(current.rehearsals);
       const payload = asObject(action.payload);
-      const base = rehearsals.length > 0 && rehearsals[0] ? rehearsals[0] : {};
-      return {
-        ...current,
-        rehearsals: [
-          {
-            id: base.id || 'reh-1',
-            segmentId: base.segmentId || '',
-            date: base.date || '',
-            location: base.location || '',
-            castIds: asArray(base.castIds),
-            notes: payload.notes ?? base.notes ?? '',
-            decisions: asArray(payload.decisions),
-            openQuestions: asArray(payload.openQuestions),
-            todos: asArray(payload.todos),
-          },
-          ...rehearsals.slice(1),
-        ],
-      };
+      const base = current.rehearsalNotes || defaultRehearsalNotes();
+      return { ...current, rehearsalNotes: normalizeRehearsalNotes({ ...base, ...payload }) };
     }
 
     case 'addImpact': {

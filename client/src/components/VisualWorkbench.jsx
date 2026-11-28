@@ -5,6 +5,8 @@ import { ASSET_STATUS } from '@director/shared/constants/status.js';
 import { assetTypeLabel } from '@director/shared/rules/assets.js';
 import { WORKBENCH_SAMPLES } from '../assets/visual/index.js';
 import { Sparkles, Image as ImageIcon, Palette, Wand2 } from 'lucide-react';
+import { useMediaConfirm } from '../media/MediaConfirmProvider.jsx';
+import MediaConfirmToggle from '../media/MediaConfirmToggle.jsx';
 
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -46,6 +48,7 @@ export default function VisualWorkbench({ plan, dispatch, style, onPatchStyle })
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const pollingRef = useRef(new Set());
+  const mediaConfirm = useMediaConfirm();
 
   const spec = TARGET_SPECS[style.targetId] || TARGET_SPECS['scene-plate'];
 
@@ -197,6 +200,14 @@ export default function VisualWorkbench({ plan, dispatch, style, onPatchStyle })
   async function handleGenerate() {
     const desc = description.trim();
     if (!desc || busy) return;
+    if (plan?.aiConsent?.mediaConfirmRequired && mediaConfirm) {
+      const ok = await mediaConfirm.confirm({
+        kind: spec.kind,
+        targetLabel: spec.assetType,
+        prompt: desc,
+      });
+      if (!ok) return;
+    }
     setError('');
     setBusy(true);
     try {
@@ -260,6 +271,10 @@ export default function VisualWorkbench({ plan, dispatch, style, onPatchStyle })
           <Sparkles size={14} aria-hidden /> 灵感×光影
         </button>
       </p>
+
+      <div className="visual-toggle-row">
+        <MediaConfirmToggle aiConsent={plan?.aiConsent} dispatch={dispatch} />
+      </div>
 
       {error && (
         <p role="alert" className="alert-error">

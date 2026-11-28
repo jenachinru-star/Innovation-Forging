@@ -459,4 +459,134 @@ describe('StageBlocking', () => {
     expect(dispatch.mock.calls.some(([action]) => action.type === 'setPlacement')).toBe(false);
   });
 
+  it('点击角色后节点进入选中态（蓝色高亮）', () => {
+    render(<Harness />);
+    const chen = actorNode('老陈');
+    act(() => chen.fire('click'));
+    const baseCircle = chen.find((node) => node.getClassName() === 'Circle' && node.radius() === 26)[0];
+    expect(baseCircle.stroke()).toBe('#38bdf8');
+  });
+
+  it('Shift 点击可加选多个角色，普通点击改为单选', () => {
+    render(<Harness />);
+    act(() => actorNode('老陈').fire('click'));
+    act(() => actorNode('阿岚').fire('click', { evt: { shiftKey: true } }));
+
+    const selectedRing = (id) =>
+      actorNode(id).find((node) => node.getClassName() === 'Circle' && node.radius() === 32);
+    expect(selectedRing('老陈')).toHaveLength(1);
+    expect(selectedRing('阿岚')).toHaveLength(1);
+
+    act(() => actorNode('老陈').fire('click'));
+    expect(selectedRing('阿岚')).toHaveLength(0);
+  });
+
+  it('空白处拖拽框选，覆盖到的角色进入选中集合', () => {
+    render(<Harness />);
+    const stage = currentStage();
+    act(() => {
+      fireEvent.mouseDown(stage.content, { clientX: 50, clientY: 50, button: 0 });
+    });
+    act(() => {
+      fireEvent.mouseMove(stage.content, { clientX: 700, clientY: 400 });
+    });
+    act(() => {
+      fireEvent.mouseUp(stage.content, { clientX: 700, clientY: 400 });
+    });
+
+    const selectedRing = (id) =>
+      actorNode(id).find((node) => node.getClassName() === 'Circle' && node.radius() === 32);
+    expect(selectedRing('老陈')).toHaveLength(1);
+    expect(selectedRing('阿岚')).toHaveLength(1);
+  });
+
+  it('多选后拖动一个节点，结束时为全部选中节点回写 setPlacement', async () => {
+    const dispatch = vi.fn();
+    render(
+      <StageBlocking
+        characters={characters}
+        scenes={scenes}
+        sceneNumber={1}
+        dispatch={dispatch}
+      />
+    );
+    act(() => actorNode('老陈').fire('click'));
+    act(() => actorNode('阿岚').fire('click', { evt: { shiftKey: true } }));
+
+    const chen = actorNode('老陈');
+    await act(async () => {
+      chen.fire('dragstart');
+      chen.x(200);
+      chen.y(200);
+      chen.fire('dragmove');
+      chen.fire('dragend');
+    });
+
+    const placementCalls = dispatch.mock.calls.filter(([action]) => action.type === 'setPlacement');
+    expect(placementCalls).toHaveLength(2);
+    const characterIds = placementCalls.map(([action]) => action.placement.characterId);
+    expect(characterIds).toContain('老陈');
+    expect(characterIds).toContain('阿岚');
+  });
+
+  it('Esc 清空角色选择', () => {
+    render(<Harness />);
+    act(() => actorNode('老陈').fire('click'));
+    act(() => fireEvent.keyDown(window, { key: 'Escape' }));
+    const selectedRing = actorNode('老陈').find(
+      (node) => node.getClassName() === 'Circle' && node.radius() === 32
+    );
+    expect(selectedRing).toHaveLength(0);
+  });
+
+  function templateSelect() {
+    return within(screen.getByTestId('stage-template-select')).getByLabelText('舞台模板');
+  }
+  function nodeById(id) {
+    return currentStage().find((node) => node.id() === id);
+  }
+
+  it('模板下拉默认镜框式，切换到伸出式后渲染梯形前缘且保留后区框', () => {
+    render(<Harness />);
+    const select = templateSelect();
+    expect(select.value).toBe('proscenium');
+    expect(nodeById('stage-apron')).toHaveLength(0);
+
+    fireEvent.change(select, { target: { value: 'thrust' } });
+
+    const apron = nodeById('stage-apron');
+    expect(apron).toHaveLength(1);
+    expect(apron[0].getClassName()).toBe('Line');
+    expect(nodeById('stage-frame-group')).toHaveLength(1);
+  });
+
+  it('切换黑匣子后台口框消失、出现淡色空间边界', () => {
+    render(<Harness />);
+    fireEvent.change(templateSelect(), { target: { value: 'blackbox' } });
+
+    expect(nodeById('stage-frame-group')).toHaveLength(0);
+    expect(nodeById('stage-bounds')).toHaveLength(1);
+  });
+
+  it('切换模板后落在区域外的角色出现警示条与橙色警示环', async () => {
+    render(<Harness />);
+
+    // 先把老陈拖到左上角，黑匣子边界之外
+    const chen = actorNode('老陈');
+    await act(async () => {
+      chen.fire('dragstart');
+      chen.x(20);
+      chen.y(20);
+      chen.fire('dragend');
+    });
+
+    fireEvent.change(templateSelect(), { target: { value: 'blackbox' } });
+
+    expect(screen.getByTestId('stage-out-of-bounds').textContent).toContain('老陈');
+    const warnRings = currentStage().find(
+      (node) => node.getClassName() === 'Circle' && node.stroke() === '#f97316'
+    );
+    expect(warnRings).toHaveLength(1);
+  });
+
 });
