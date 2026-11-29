@@ -499,18 +499,34 @@ export function planReducer(state, action) {
       const collections = asArray(current.collections);
       const text = String(action.text ?? '').trim();
       if (!text) return current;
+      const looksLikeLink = /^https?:\/\//i.test(text);
       return {
         ...current,
         collections: [
           {
             id: nextId('coll', collections),
             text,
+            type: action.type || (looksLikeLink ? 'link' : 'note'),
+            link: looksLikeLink ? text : '',
+            note: '',
+            tags: Array.isArray(action.tags) ? action.tags : [],
+            department: action.department || '',
             createdAt: new Date().toISOString(),
           },
           ...collections,
         ],
       };
     }
+
+    case 'updateCollection':
+      return {
+        ...current,
+        collections: patchById(
+          asArray(current.collections),
+          action.id,
+          action.patch
+        ),
+      };
 
     case 'removeCollection':
       return {

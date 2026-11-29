@@ -240,6 +240,11 @@ export const reviewSchema = z.object({
 export const collectionSchema = z.object({
   id: idString,
   text: optionalString(2000),
+  type: optionalString(20), // link | note | image | file
+  link: optionalString(2000),
+  note: optionalString(2000),
+  tags: stringArray,
+  department: optionalString(40),
   createdAt: optionalDate,
 });
 

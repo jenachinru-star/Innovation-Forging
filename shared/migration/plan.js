@@ -26,5 +26,21 @@ export function migratePlan(plan) {
       )
     : plan.briefs;
 
-  return { ...plan, cues, briefs };
+  // 旧收藏只有 {id, text}，补齐知识库所需字段
+  const collections = Array.isArray(plan.collections)
+    ? plan.collections.map((item) => {
+        if (!item) return item;
+        const looksLikeLink = /^https?:\/\//i.test(item.text);
+        return {
+          ...item,
+          type: item.type || (looksLikeLink ? 'link' : 'note'),
+          link: item.link ?? (looksLikeLink ? item.text : ''),
+          note: item.note ?? '',
+          tags: Array.isArray(item.tags) ? item.tags : [],
+          department: item.department ?? '',
+        };
+      })
+    : plan.collections;
+
+  return { ...plan, cues, briefs, collections };
 }
