@@ -15,6 +15,7 @@
     "./rules/todos.js": "./rules/todos.js",
     "./rules/assets.js": "./rules/assets.js",
     "./rules/coreDesk.js": "./rules/coreDesk.js",
+    "./rules/relations.js": "./rules/relations.js",
     "./samples/oneAct.js": "./samples/oneAct.js",
     "./export/index.js": "./export/index.js",
     "./constants/status.js": "./constants/status.js",

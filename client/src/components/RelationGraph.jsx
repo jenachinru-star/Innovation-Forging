@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { mergeWithInferred } from '@director/shared/rules/relations.js';
 
 const FILTERS = [
   { id: 'all', label: '全部' },
@@ -11,16 +12,39 @@ function scenesForCharacter(name, scenes) {
   return (scenes || []).filter((scene) => (scene.characters || []).includes(name));
 }
 
+// 提取人物关键台词（最多 3 条）
+function quotesForCharacter(name, scenes) {
+  const quotes = [];
+  for (const scene of scenes || []) {
+    for (const line of scene.lines || []) {
+      if (line.speaker === name && line.text) {
+        quotes.push({ text: line.text, scene });
+      }
+    }
+  }
+  return quotes.slice(0, 3);
+}
+
 function truncate(text, max) {
   const s = String(text || '');
   return s.length > max ? `${s.slice(0, max)}…` : s;
+}
+
+function edgeStyle(rel) {
+  if (rel.inferred) {
+    return { color: '#d4af37', width: 1.6, type: 'dashed', curveness: 0.12 };
+  }
+  if (rel.needsReview) {
+    return { color: '#a8332a', width: 2, type: 'dashed', curveness: 0.12 };
+  }
+  return { color: '#86745d', width: 1.4, type: 'solid', curveness: 0.12 };
 }
 
 function buildOption(scriptData, visibleRelationships, selectedName) {
   const names = Array.from(
     new Set([
       ...(scriptData.characters || []).map((c) => c.name),
-      ...(scriptData.relationships || []).flatMap((r) => [r.from, r.to]),
+      ...visibleRelationships.flatMap((r) => [r.from, r.to]),
     ])
   ).filter(Boolean);
 
@@ -70,12 +94,7 @@ function buildOption(scriptData, visibleRelationships, selectedName) {
       padding: [2, 6],
       borderRadius: 3,
     },
-    lineStyle: {
-      color: r.needsReview ? '#a8332a' : '#86745d',
-      width: r.needsReview ? 2 : 1.4,
-      type: r.needsReview ? 'dashed' : 'solid',
-      curveness: 0.12,
-    },
+    lineStyle: edgeStyle(r),
   }));
 
   return {
@@ -109,6 +128,12 @@ export default function RelationGraph({ scriptData }) {
   const characters = scriptData?.characters || [];
   const scenes = scriptData?.scenes || [];
 
+  // 显式关系 + 同场共演推断（已存在显式关系的对不重复推断）
+  const merged = useMemo(
+    () => mergeWithInferred(relationships, scenes),
+    [relationships, scenes]
+  );
+
   const stats = useMemo(() => {
     const reviewCount = relationships.filter((r) => r.needsReview).length;
     return {
@@ -123,8 +148,8 @@ export default function RelationGraph({ scriptData }) {
   const visibleRelationships = useMemo(() => {
     if (filter === 'review') return relationships.filter((r) => r.needsReview);
     if (filter === 'confirmed') return relationships.filter((r) => !r.needsReview);
-    return relationships;
-  }, [relationships, filter]);
+    return merged;
+  }, [relationships, merged, filter]);
 
   const selectedProfile = useMemo(
     () => characters.find((c) => c.name === selectedName) || characters[0],
@@ -133,6 +158,19 @@ export default function RelationGraph({ scriptData }) {
 
   const selectedScenes = useMemo(
     () => (selectedProfile ? scenesForCharacter(selectedProfile.name, scenes) : []),
+    [selectedProfile, scenes]
+  );
+
+  const selectedRelations = useMemo(
+    () =>
+      selectedProfile
+        ? merged.filter((r) => r.from === selectedProfile.name || r.to === selectedProfile.name)
+        : [],
+    [selectedProfile, merged]
+  );
+
+  const selectedQuotes = useMemo(
+    () => (selectedProfile ? quotesForCharacter(selectedProfile.name, scenes) : []),
     [selectedProfile, scenes]
   );
 
@@ -215,7 +253,7 @@ export default function RelationGraph({ scriptData }) {
         </div>
 
         <div className="relation-chart-card">
-          {relationships.length === 0 ? (
+          {merged.length === 0 ? (
             <p className="muted relation-empty">暂无足够的人物关系信息。</p>
           ) : (
             <div ref={chartRef} className="relation-chart" aria-label="人物关系图" />
@@ -223,6 +261,7 @@ export default function RelationGraph({ scriptData }) {
           <div className="relation-legend">
             <span className="legend-line" /> 已确认
             <span className="legend-line legend-dashed" /> 需核实
+            <span className="legend-line legend-inferred" /> 共演推断
           </div>
         </div>
       </section>
@@ -234,6 +273,33 @@ export default function RelationGraph({ scriptData }) {
             <>
               <p className="relation-role">{selectedProfile.role || '角色'}</p>
               <p className="relation-desc">{selectedProfile.description || '暂无人物描述。'}</p>
+
+              <dl className="relation-fields">
+                <div className="relation-field">
+                  <dt>目标</dt>
+                  <dd>{selectedProfile.goal || selectedProfile.motivation || '暂无记录'}</dd>
+                </div>
+              </dl>
+
+              <div className="relation-scene-label">关系</div>
+              <div className="relation-profile-relations">
+                {selectedRelations.length ? (
+                  selectedRelations.map((rel, index) => {
+                    const other = rel.from === selectedProfile.name ? rel.to : rel.from;
+                    return (
+                      <span
+                        key={`${rel.from}-${rel.to}-${index}`}
+                        className={`relation-pill ${rel.inferred ? 'is-inferred' : ''} ${rel.needsReview ? 'is-review' : ''}`}
+                      >
+                        {other} · {rel.relation}
+                      </span>
+                    );
+                  })
+                ) : (
+                  <span className="muted text-xs">—</span>
+                )}
+              </div>
+
               <div className="relation-scene-label">出场场景</div>
               <div className="relation-scene-tags">
                 {selectedScenes.length ? (
@@ -249,6 +315,19 @@ export default function RelationGraph({ scriptData }) {
                   ))
                 ) : (
                   <span className="muted text-xs">—</span>
+                )}
+              </div>
+
+              <div className="relation-scene-label">关键台词</div>
+              <div className="relation-quotes">
+                {selectedQuotes.length ? (
+                  selectedQuotes.map((quote, index) => (
+                    <blockquote key={index} className="relation-quote">
+                      “{quote.text}”
+                    </blockquote>
+                  ))
+                ) : (
+                  <span className="muted text-xs">暂无台词记录</span>
                 )}
               </div>
             </>
