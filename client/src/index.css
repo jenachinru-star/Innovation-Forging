@@ -8811,3 +8811,558 @@ svg.is-wire .stage-path-line {
     max-width: 90%;
   }
 }
+
+/* ============================================================
+   四模块高保真重做：作战看板 / 交付中心 / 知识库 / 关系图补充
+   ============================================================ */
+.war-board,
+.collection-library,
+.delivery-center,
+.relation-layout {
+  --gold: var(--cue);
+}
+.eyebrow {
+  display: inline-block;
+  font-size: 0.7rem;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+.war-empty {
+  font-size: 0.8rem;
+}
+.war-block-label {
+  margin: 0 0 0.4rem;
+  font-size: 0.78rem;
+  color: var(--ink-muted);
+}
+
+/* —— 作战看板：本次排练概览 + 金环 —— */
+.war-board {
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+}
+.war-overview {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 1.5rem;
+  padding: 1.4rem 1.6rem;
+  background: linear-gradient(150deg, var(--paper-deep), var(--paper));
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  box-shadow: var(--shadow-worklight);
+}
+.war-overview-title {
+  margin: 0.3rem 0 0.8rem;
+  font-size: 1.25rem;
+}
+.war-overview-line {
+  margin: 0.2rem 0;
+  font-size: 0.85rem;
+  color: var(--ink-muted);
+}
+.war-decision-list,
+.war-question-list {
+  margin: 0;
+  padding-left: 1.1rem;
+  font-size: 0.85rem;
+  display: grid;
+  gap: 0.25rem;
+}
+.war-decisions,
+.war-questions {
+  margin-top: 0.9rem;
+}
+.war-ring-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+}
+.war-ring {
+  width: 132px;
+  height: 132px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+}
+.war-ring-inner {
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  background: var(--paper);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+.war-ring-inner b {
+  font-size: 1.5rem;
+  color: var(--gold);
+}
+.war-ring-rate {
+  font-size: 0.72rem;
+  color: var(--ink-muted);
+}
+.war-ring-caption {
+  font-size: 0.75rem;
+}
+.war-input {
+  padding: 1rem 1.2rem;
+}
+.war-input .field {
+  width: 100%;
+}
+.war-organize {
+  margin-top: 0.6rem;
+}
+.war-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-bottom: 0.7rem;
+}
+.war-section-title {
+  margin: 0;
+  font-size: 1.02rem;
+}
+.war-todos,
+.war-impacts,
+.war-activity,
+.card {
+  padding: 1.1rem 1.3rem;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 0.9rem;
+}
+.war-todo-list,
+.war-impact-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.6rem;
+}
+.war-todo-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem;
+  padding: 0.6rem 0.8rem;
+  background: var(--paper-raised);
+  border: 1px solid var(--line-soft);
+  border-radius: 0.7rem;
+}
+.war-todo-label {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-size: 0.88rem;
+}
+.war-todo-meta {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.72rem;
+}
+.war-owner {
+  color: var(--ink-muted);
+}
+.war-status {
+  padding: 0.12rem 0.5rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+}
+.war-status.is-done {
+  color: var(--state-done);
+}
+.war-status.is-open {
+  color: var(--state-doing);
+}
+.war-impact-top {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.war-dept-badge {
+  padding: 0.15rem 0.6rem;
+  font-size: 0.72rem;
+  color: var(--gold);
+  border: 1px solid rgba(212, 175, 55, 0.4);
+  border-radius: 999px;
+}
+.war-impact-status {
+  font-size: 0.72rem;
+  color: var(--ink-faint);
+  text-transform: uppercase;
+}
+.war-impact-reason {
+  margin: 0.6rem 0 0.3rem;
+  font-size: 0.88rem;
+}
+.war-impact-suggestion {
+  font-size: 0.78rem;
+}
+.war-impact-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.7rem;
+}
+.war-activity-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.5rem;
+}
+.war-activity-item {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 0.82rem;
+}
+.war-activity-title {
+  font-weight: 500;
+}
+.war-activity-kind,
+.war-activity-time {
+  font-size: 0.72rem;
+}
+
+/* —— 交付中心 —— */
+.delivery-center {
+  display: flex;
+  flex-direction: column;
+  gap: 1.4rem;
+}
+.delivery-title {
+  margin: 0.3rem 0 0.4rem;
+  font-size: 1.4rem;
+}
+.delivery-group-title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 0.8rem;
+  font-size: 1.02rem;
+  color: var(--ink);
+}
+.delivery-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 0.8rem;
+}
+.delivery-card {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 0.8rem;
+  align-items: center;
+  padding: 0.9rem 1rem;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 0.85rem;
+  transition: border-color 0.18s ease, transform 0.18s ease;
+}
+.delivery-card:hover {
+  border-color: rgba(212, 175, 55, 0.5);
+  transform: translateY(-2px);
+}
+.delivery-icon {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  color: var(--gold);
+  background: var(--paper-raised);
+  border-radius: 0.7rem;
+}
+.delivery-name {
+  display: block;
+  padding: 0;
+  font-weight: 600;
+  background: none;
+  border: none;
+}
+.delivery-desc {
+  margin: 0.25rem 0 0;
+  font-size: 0.74rem;
+  color: var(--ink-muted);
+}
+.delivery-format {
+  font-size: 0.68rem;
+  letter-spacing: 0.05em;
+  color: var(--gold);
+  padding: 0.15rem 0.45rem;
+  border: 1px solid rgba(212, 175, 55, 0.35);
+  border-radius: 0.4rem;
+}
+.archive-panel {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1.2rem;
+}
+.archive-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+.archive-option {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.85rem;
+}
+.archive-hint {
+  font-size: 0.78rem;
+  flex: 1 1 200px;
+}
+
+/* —— 项目知识库 —— */
+.collection-library {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+.collection-library-title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.3rem 0 0.4rem;
+  font-size: 1.35rem;
+}
+.collection-library-sub {
+  font-size: 0.82rem;
+}
+.collection-toolbar {
+  display: grid;
+  grid-template-columns: 1fr 1.2fr;
+  gap: 0.8rem;
+}
+.collection-search,
+.collection-add {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.8rem;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 0.7rem;
+}
+.collection-search-input {
+  flex: 1;
+  background: none;
+  border: none;
+  color: var(--ink);
+}
+.collection-add .field {
+  flex: 1;
+  background: none;
+  border: none;
+}
+.collection-layout {
+  display: grid;
+  grid-template-columns: 200px 1fr;
+  gap: 1.1rem;
+}
+.collection-filters {
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+  padding: 1rem;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 0.85rem;
+  align-self: start;
+}
+.collection-filter-title {
+  margin: 0 0 0.5rem;
+  font-size: 0.78rem;
+  color: var(--ink-muted);
+}
+.collection-filter {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  width: 100%;
+  padding: 0.4rem 0.55rem;
+  margin-bottom: 0.3rem;
+  font-size: 0.82rem;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 0.55rem;
+  text-align: left;
+}
+.collection-filter.is-active {
+  background: var(--paper-raised);
+  border-color: rgba(212, 175, 55, 0.4);
+  color: var(--gold);
+}
+.collection-filter-empty {
+  font-size: 0.75rem;
+}
+.collection-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 0.85rem;
+}
+.collection-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  padding: 0.95rem;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 0.85rem;
+}
+.collection-tile-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--gold);
+}
+.collection-delete {
+  display: grid;
+  place-items: center;
+  padding: 0.25rem;
+  color: var(--ink-faint);
+  background: none;
+  border: none;
+}
+.collection-delete:hover {
+  color: var(--accent-seal);
+}
+.collection-link {
+  font-size: 0.85rem;
+  color: var(--gold);
+  word-break: break-all;
+}
+.collection-tile-text {
+  margin: 0;
+  font-size: 0.88rem;
+}
+.collection-tile-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+.collection-tag {
+  font-size: 0.7rem;
+  color: var(--ink-muted);
+}
+.collection-tag-input {
+  padding: 0.35rem 0.55rem;
+  font-size: 0.75rem;
+  background: var(--paper-raised);
+  border: 1px solid var(--line-soft);
+  border-radius: 0.5rem;
+  color: var(--ink);
+}
+.collection-tile-footer {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.collection-dept-select {
+  flex: 1;
+  padding: 0.3rem 0.4rem;
+  font-size: 0.74rem;
+  background: var(--paper-raised);
+  border: 1px solid var(--line-soft);
+  border-radius: 0.5rem;
+  color: var(--ink);
+}
+.collection-push {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.32rem 0.6rem;
+  font-size: 0.74rem;
+  color: var(--gold);
+  background: none;
+  border: 1px solid rgba(212, 175, 55, 0.4);
+  border-radius: 0.5rem;
+}
+.collection-empty-state {
+  display: grid;
+  place-items: center;
+  gap: 0.6rem;
+  padding: 3rem 1rem;
+  text-align: center;
+  color: var(--ink-muted);
+  background: var(--paper);
+  border: 1px dashed var(--line);
+  border-radius: 0.9rem;
+}
+
+/* —— 关系图：档案字段与推断补充 —— */
+.relation-fields {
+  margin: 0.6rem 0;
+  display: grid;
+  gap: 0.4rem;
+}
+.relation-field {
+  display: flex;
+  gap: 0.6rem;
+  font-size: 0.82rem;
+}
+.relation-field dt {
+  color: var(--ink-muted);
+  min-width: 2.4rem;
+}
+.relation-field dd {
+  margin: 0;
+}
+.relation-profile-relations {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-bottom: 0.8rem;
+}
+.relation-pill {
+  font-size: 0.74rem;
+  padding: 0.18rem 0.55rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+}
+.relation-pill.is-review {
+  color: var(--state-doing);
+}
+.relation-pill.is-inferred {
+  color: var(--gold);
+  border-color: rgba(212, 175, 55, 0.45);
+}
+.relation-quotes {
+  display: grid;
+  gap: 0.45rem;
+}
+.relation-quote {
+  margin: 0;
+  padding: 0.5rem 0.7rem;
+  font-size: 0.8rem;
+  background: var(--paper-raised);
+  border-left: 2px solid var(--gold);
+  border-radius: 0.4rem;
+}
+.legend-inferred {
+  border-top: 2px dashed var(--gold);
+}
+
+@media (max-width: 900px) {
+  .war-overview {
+    grid-template-columns: 1fr;
+  }
+  .collection-toolbar,
+  .collection-layout {
+    grid-template-columns: 1fr;
+  }
+  .collection-filters {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+}
