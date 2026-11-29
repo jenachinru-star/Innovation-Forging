@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { IMPACT_ACTION_OPTIONS, isImpactSettled } from '@director/shared/constants/status.js';
+import { splitBrief, DEPARTMENT_LABELS } from '@director/shared/rules/briefs.js';
 
 const IMPACT_ACTIONS = IMPACT_ACTION_OPTIONS;
 
@@ -57,28 +58,6 @@ function formatLogTime(value) {
   }).format(date);
 }
 
-function ListSection({ title, testId, items, emptyText }) {
-  return (
-    <section data-testid={testId} className="card rounded p-3">
-      <h4 className="mb-2 text-sm font-medium">{title}</h4>
-      {items.length === 0 ? (
-        <p className="muted text-xs">{emptyText}</p>
-      ) : (
-        <ul
-          className="zebra overflow-hidden rounded border"
-          style={{ borderColor: 'var(--line)' }}
-        >
-          {items.map((item, index) => (
-            <li key={`${title}-${index}`} className="border-b px-2 py-1 text-sm" style={{ borderColor: 'var(--line)' }}>
-              {item}
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
-  );
-}
-
 export default function RehearsalPanel({ plan, dispatch, scenes }) {
   void scenes;
   const saved = plan?.rehearsalNotes || null;
@@ -92,6 +71,8 @@ export default function RehearsalPanel({ plan, dispatch, scenes }) {
 
   const impacts = Array.isArray(plan?.impacts) ? plan.impacts : [];
   const activities = buildActivityLog(plan?.discussions);
+  const rehearsalEvents = Array.isArray(plan?.rehearsalEvents) ? plan.rehearsalEvents : [];
+  const latestEvent = rehearsalEvents[0] || null;
 
   const totalTodos = organized.todos.length;
   const doneTodos = organized.todos.filter((todo) => todo.done).length;
@@ -135,53 +116,93 @@ export default function RehearsalPanel({ plan, dispatch, scenes }) {
     persist(next);
   }
 
+  function convertImpactToBrief(impact) {
+    const department = impact.department || 'lighting';
+    for (const brief of splitBrief(impact.reason)) {
+      dispatch?.({ type: 'addBrief', brief: { ...brief, department } });
+    }
+  }
+
   return (
-    <div data-testid="rehearsal-panel">
-      <div>
-        <label htmlFor="rehearsal-notes" className="muted mb-1 block text-xs">
+    <div className="war-board" data-testid="rehearsal-panel">
+      {/* ① 本次排练概览 */}
+      <section className="war-overview">
+        <div className="war-overview-meta">
+          <span className="eyebrow">作战看板</span>
+          <h3 className="war-overview-title">本次排练概览</h3>
+          <p className="war-overview-line">
+            日期：{latestEvent?.date || '待排期'}
+          </p>
+          <p className="war-overview-line">
+            地点：{latestEvent?.location || '待确定'}
+          </p>
+          <div className="war-decisions">
+            <h4 className="war-block-label">关键决策</h4>
+            {organized.decisions.length === 0 ? (
+              <p className="muted war-empty">暂无决策，整理笔记后自动归集</p>
+            ) : (
+              <ul className="war-decision-list">
+                {organized.decisions.map((item, index) => (
+                  <li key={`decision-${index}`}>{item}</li>
+                ))}
+              </ul>
+            )}
+          </div>
+          <div className="war-questions" data-testid="rehearsal-questions">
+            <h4 className="war-block-label">待确认问题</h4>
+            {organized.openQuestions.length === 0 ? (
+              <p className="muted war-empty">暂无待确认问题</p>
+            ) : (
+              <ul className="war-question-list">
+                {organized.openQuestions.map((item, index) => (
+                  <li key={`question-${index}`}>{item}</li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+
+        <div className="war-ring-wrap">
+          <div
+            className="war-ring"
+            style={{ background: `conic-gradient(var(--gold) ${percent * 3.6}deg, var(--line) 0deg)` }}
+            role="img"
+            aria-label={`待办完成率 ${percent}%`}
+          >
+            <div className="war-ring-inner">
+              <b>{percent}%</b>
+              <span data-testid="todo-rate" className="war-ring-rate">
+                {doneTodos}/{totalTodos} · {percent}%
+              </span>
+            </div>
+          </div>
+          <span className="muted war-ring-caption">待办完成率</span>
+        </div>
+      </section>
+
+      {/* 笔记录入（保留手动整理入口） */}
+      <section className="war-input card">
+        <label htmlFor="rehearsal-notes" className="war-block-label">
           排练笔记
         </label>
         <textarea
           id="rehearsal-notes"
-          rows={4}
+          rows={3}
           value={notes}
           onChange={(event) => setNotes(event.target.value)}
           placeholder="每行一条；以？结尾为待确认问题，以 # 开头为待办"
-          className="field w-full px-2 py-1 text-sm"
+          className="field"
         />
-        <button
-          type="button"
-          onClick={handleOrganize}
-          className="btn-primary mt-2 px-3 py-1.5 text-sm"
-        >
+        <button type="button" onClick={handleOrganize} className="btn-seal btn-small war-organize">
           整理
         </button>
-      </div>
+      </section>
 
-      <div className="mt-4 grid gap-4 md:grid-cols-3">
-        <ListSection
-          title="决策"
-          testId="rehearsal-decisions"
-          items={organized.decisions}
-          emptyText="暂无决策"
-        />
-        <ListSection
-          title="待确认问题"
-          testId="rehearsal-questions"
-          items={organized.openQuestions}
-          emptyText="暂无待确认问题"
-        />
-        <section data-testid="rehearsal-todos" className="card rounded p-3">
-          <div className="mb-2 flex items-center justify-between gap-2">
-            <h4 className="text-sm font-medium">待办</h4>
-            <span data-testid="todo-rate" className="muted text-xs">
-              {doneTodos}/{totalTodos} · {percent}%
-            </span>
-          </div>
-          <div className="progress-track mb-2" aria-hidden="true">
-            <div className="progress-fill" style={{ width: `${percent}%` }} />
-          </div>
-          <div className="filter-group mb-2" role="group" aria-label="待办筛选">
+      {/* ② 自动回填待办 */}
+      <section className="war-todos card" data-testid="rehearsal-todos">
+        <div className="war-section-head">
+          <h3 className="war-section-title">自动回填待办</h3>
+          <div className="filter-group" role="group" aria-label="待办筛选">
             {TODO_FILTERS.map(([value, label]) => (
               <button
                 key={value}
@@ -194,70 +215,70 @@ export default function RehearsalPanel({ plan, dispatch, scenes }) {
               </button>
             ))}
           </div>
-          {totalTodos === 0 ? (
-            <p className="muted text-xs">暂无待办</p>
-          ) : visibleTodos.length === 0 ? (
-            <p className="muted text-xs">该筛选下暂无待办</p>
-          ) : (
-            <ul
-              className="zebra overflow-hidden rounded border"
-              style={{ borderColor: 'var(--line)' }}
-            >
-              {visibleTodos.map((todo, index) => (
-                <li
-                  key={`todo-${todo.text}-${index}`}
-                  className="border-b px-2 py-1 text-sm"
-                  style={{ borderColor: 'var(--line)' }}
-                >
-                  <label className="flex items-center gap-2">
-                    <input
-                      type="checkbox"
-                      checked={todo.done}
-                      onChange={() => toggleTodo(index)}
-                    />
-                    <span className={todo.done ? 'muted line-through' : ''}>
-                      {todo.text}
-                    </span>
-                  </label>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-      </div>
+        </div>
 
-      <div className="mt-6">
-        <h3 className="mb-2 text-sm font-medium">影响提示</h3>
-        {impacts.length === 0 ? (
-          <p className="muted text-xs">暂无影响记录。</p>
+        {totalTodos === 0 ? (
+          <p className="muted war-empty">暂无待办，整理笔记或从讨论转入后自动出现</p>
+        ) : visibleTodos.length === 0 ? (
+          <p className="muted war-empty">该筛选下暂无待办</p>
         ) : (
-          <ul className="space-y-2">
+          <ul className="war-todo-list">
+            {visibleTodos.map((todo, index) => (
+              <li key={`todo-${todo.text}-${index}`} className="war-todo-item">
+                <label className="war-todo-label">
+                  <input type="checkbox" checked={todo.done} onChange={() => toggleTodo(index)} />
+                  <span className={todo.done ? 'muted line-through' : ''}>{todo.text}</span>
+                </label>
+                <div className="war-todo-meta">
+                  <span className="war-owner">{todo.owner || '未指派'}</span>
+                  <span className={`war-status ${todo.done ? 'is-done' : 'is-open'}`}>
+                    {todo.done ? '已办' : '进行中'}
+                  </span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      {/* ③ 变更影响跟进 */}
+      <section className="war-impacts">
+        <div className="war-section-head">
+          <h3 className="war-section-title">变更影响跟进</h3>
+        </div>
+        {impacts.length === 0 ? (
+          <p className="muted war-empty">暂无变更影响记录。</p>
+        ) : (
+          <ul className="war-impact-list">
             {impacts.map((impact) => {
               const settled = isImpactSettled(impact.status);
               return (
-                <li
-                  key={impact.id}
-                  data-testid={`impact-${impact.id}`}
-                  className="card rounded p-3 text-sm"
-                >
-                  <p className="flex items-start gap-2">
-                    <span
-                      className={`state-dot mt-1.5 ${settled ? 'state-done' : 'state-open'}`}
-                    />
-                    <span>{impact.reason}</span>
-                  </p>
+                <li key={impact.id} data-testid={`impact-${impact.id}`} className="war-impact-card card">
+                  <div className="war-impact-top">
+                    <span className={`state-dot ${settled ? 'state-done' : 'state-open'}`} />
+                    <span className="war-dept-badge">
+                      {DEPARTMENT_LABELS[impact.department] || '通用'}
+                    </span>
+                    <span className="war-impact-status">{impact.status}</span>
+                  </div>
+                  <p className="war-impact-reason">{impact.reason}</p>
                   {impact.suggestion && (
-                    <p className="muted mt-1 text-xs">建议：{impact.suggestion}</p>
+                    <p className="muted war-impact-suggestion">建议：{impact.suggestion}</p>
                   )}
-                  <div className="mt-2 flex flex-wrap gap-2">
+                  <div className="war-impact-actions">
+                    <button
+                      type="button"
+                      className="btn-ghost btn-small"
+                      onClick={() => convertImpactToBrief(impact)}
+                    >
+                      转需求
+                    </button>
                     {IMPACT_ACTIONS.map(([status, label]) => (
                       <button
                         key={status}
                         type="button"
-                        onClick={() =>
-                          dispatch?.({ type: 'resolveImpact', id: impact.id, status })
-                        }
-                        className="btn-ghost px-2 py-0.5 text-xs"
+                        onClick={() => dispatch?.({ type: 'resolveImpact', id: impact.id, status })}
+                        className="btn-ghost btn-small"
                       >
                         {label}
                       </button>
@@ -268,31 +289,28 @@ export default function RehearsalPanel({ plan, dispatch, scenes }) {
             })}
           </ul>
         )}
-      </div>
+      </section>
 
-      <div className="mt-6">
-        <h3 className="mb-2 text-sm font-medium">活动日志</h3>
+      {/* 底部：讨论动态（活动日志，紧凑降级） */}
+      <section className="war-activity">
+        <h3 className="war-section-title">近期讨论动态</h3>
         {activities.length === 0 ? (
-          <p className="muted text-xs">暂无讨论或排练活动，可从顶栏「讨论」开始记录。</p>
+          <p className="muted war-empty">暂无讨论活动，可从顶栏「讨论」开始记录。</p>
         ) : (
-          <ol data-testid="activity-log" className="timeline">
+          <ol data-testid="activity-log" className="war-activity-list">
             {activities.map((activity) => (
-              <li key={activity.id} data-testid={`activity-${activity.id}`} className="timeline-item">
+              <li key={activity.id} data-testid={`activity-${activity.id}`} className="war-activity-item">
                 <span className={`timeline-dot ${activity.kind === 'audio' ? 'is-audio' : 'is-text'}`} />
-                <div className="timeline-body">
-                  <p className="text-sm">
-                    {activity.title}
-                    <span className="muted ml-2 text-xs">
-                      {activity.kind === 'audio' ? '录音讨论' : '文字讨论'}
-                    </span>
-                  </p>
-                  <small className="muted">{formatLogTime(activity.createdAt)}</small>
-                </div>
+                <span className="war-activity-title">{activity.title}</span>
+                <span className="muted war-activity-kind">
+                  {activity.kind === 'audio' ? '录音讨论' : '文字讨论'}
+                </span>
+                <small className="muted war-activity-time">{formatLogTime(activity.createdAt)}</small>
               </li>
             ))}
           </ol>
         )}
-      </div>
+      </section>
     </div>
   );
 }
